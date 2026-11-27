@@ -192,4 +192,6 @@ El mapa que usa la red es grueso: cada punto cubre unos 600 km. A esa misma reso
 
 Arquitectura, fórmulas, mediciones con su nombre técnico y cómo correr todo: **[TECNICO.md](TECNICO.md)**.
 
+El código se puede usar libremente bajo la [licencia MIT](LICENSE).
+
 <div align="center"><sub>Hecho por <a href="https://www.linkedin.com/in/franco-cataldi-gagliardi-2347a9268">Franco Cataldi Gagliardi</a> · también hice <a href="https://github.com/francataldi/truco-senas">agentes de truco que inventan sus propias señas</a></sub></div>
