@@ -1,19 +1,9 @@
 import re
-import subprocess
 from pathlib import Path
 
 from clima.viewer import social_head
 
 ROOT = Path(__file__).resolve().parents[1]
-TEXT = {".py", ".md", ".yaml", ".yml", ".toml", ".bat", ".txt"}
-
-
-def tracked_text_files():
-    listed = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"], cwd=ROOT, capture_output=True, text=True).stdout.split("\n")
-    files = [ROOT / name for name in listed if name]
-    if not files:
-        files = [p for p in ROOT.rglob("*") if p.is_file() and ".git" not in p.parts]
-    return [p for p in files if p.suffix in TEXT and p.exists()]
 
 
 def test_batch_files_are_ascii_crlf_and_point_to_real_files():
