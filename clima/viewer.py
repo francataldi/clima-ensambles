@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import base64
 import gzip
+import hashlib
 import json
+import re
 from dataclasses import dataclass
 from html import escape as html_escape
 from pathlib import Path
@@ -15,6 +17,28 @@ TEMPLATE = Path(__file__).with_name("viewer.html")
 COASTLINES = Path(__file__).with_name("coastlines.json")
 KELVIN = 273.15
 MISSING = 65535
+META_TAG = '<script id="meta" type="application/json">'
+PAYLOAD_TAG = '<script id="payload" type="application/octet-stream">'
+
+
+@dataclass(frozen=True)
+class Viewer:
+    html: str
+    data: bytes | None = None
+    data_file: str | None = None
+
+    def write(self, out: str | Path) -> list[Path]:
+        out = Path(out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        written = [out]
+        if self.data_file:
+            data_path = out.parent / self.data_file
+            if data_path.resolve() == out.resolve():
+                raise ValueError(f"el archivo de datos no puede llamarse igual que la página: {self.data_file}")
+            data_path.write_bytes(self.data)
+            written.append(data_path)
+        out.write_text(self.html, encoding="utf-8")
+        return written
 
 
 @dataclass(frozen=True)
@@ -181,7 +205,8 @@ def build_viewer(
     truth_label: str = "ERA5",
     compress: bool = True,
     extra: dict | None = None,
-) -> str:
+    data_file: str | None = None,
+) -> Viewer:
     members = np.asarray(members)
     if members.ndim != 5:
         raise ValueError("members debe tener forma (miembros, plazos, canales, lat, lon)")
@@ -220,7 +245,7 @@ def build_viewer(
         "coast": load_coastlines(),
         **{k: v for k, v in (extra or {}).items() if v is not None},
     }
-    return render_viewer(meta, payload)
+    return render_viewer(meta, payload, data_file)
 
 
 def social_head(meta: dict) -> str:
@@ -232,33 +257,60 @@ def social_head(meta: dict) -> str:
     return "".join(f'<meta {kind}="{key}" content="{html_escape(str(value))}">\n' for kind, key, value in tags if value)
 
 
-def render_viewer(meta: dict, payload: bytes) -> str:
+def check_data_file(name: str) -> str:
+    if not isinstance(name, str) or not re.fullmatch(r"\w[\w.-]*", name):
+        raise ValueError(f"el archivo de datos tiene que ser un nombre suelto, sin carpetas ni espacios: {name!r}")
+    return name
+
+
+def render_viewer(meta: dict, payload: bytes, data_file: str | None = None) -> Viewer:
+    meta = {k: v for k, v in meta.items() if k not in ("data_url", "data_sha256")}
+    if data_file:
+        meta["data_url"] = check_data_file(data_file)
+        meta["data_sha256"] = hashlib.sha256(payload).hexdigest()
     template = TEMPLATE.read_text(encoding="utf-8")
     meta_json = json.dumps(meta, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     html = template.replace("__TITLE__", html_escape(meta.get("title", ""))).replace("__HEAD__", social_head(meta)).replace("__META__", meta_json)
-    return html.replace("__PAYLOAD__", base64.b64encode(payload).decode("ascii"))
+    if data_file:
+        return Viewer(html.replace("__PAYLOAD__", ""), payload, data_file)
+    return Viewer(html.replace("__PAYLOAD__", base64.b64encode(payload).decode("ascii")))
 
 
-def rebuild_viewer(html: str, **updates) -> str:
-    meta, payload = read_viewer(html)
+def rebuild_viewer(html: str, folder: str | Path | None = None, data_file: str | None = None, **updates) -> Viewer:
+    meta, stored = read_stored(html, folder)
     meta.update({k: v for k, v in updates.items() if v is not None})
     for info in meta.get("variables", []):
         spec = VARIABLES.get(info.get("name"))
         if spec is not None:
             info["label"] = spec.label
-    if meta.get("gzip"):
-        payload = gzip.compress(payload, compresslevel=9, mtime=0)
-    return render_viewer(meta, payload)
+    return render_viewer(meta, stored, data_file)
 
 
-def read_viewer(html: str) -> tuple[dict, bytes]:
-    meta_start = html.index('<script id="meta" type="application/json">') + len('<script id="meta" type="application/json">')
-    meta = json.loads(html[meta_start : html.index("</script>", meta_start)].replace("<\\/", "</"))
-    data_start = html.index('<script id="payload" type="application/octet-stream">') + len('<script id="payload" type="application/octet-stream">')
-    payload = base64.b64decode(html[data_start : html.index("</script>", data_start)].strip())
-    if meta["gzip"]:
-        payload = gzip.decompress(payload)
-    return meta, payload
+def _script_text(html: str, tag: str) -> str:
+    start = html.index(tag) + len(tag)
+    return html[start : html.index("</script>", start)]
+
+
+def read_meta(html: str) -> dict:
+    return json.loads(_script_text(html, META_TAG).replace("<\\/", "</"))
+
+
+def read_stored(html: str, folder: str | Path | None = None) -> tuple[dict, bytes]:
+    meta = read_meta(html)
+    name = meta.get("data_url")
+    if not name:
+        return meta, base64.b64decode(_script_text(html, PAYLOAD_TAG).strip())
+    if folder is None:
+        raise ValueError(f"este visor lee los datos de {name}: hace falta la carpeta donde está")
+    stored = (Path(folder) / check_data_file(name)).read_bytes()
+    if meta.get("data_sha256") and hashlib.sha256(stored).hexdigest() != meta["data_sha256"]:
+        raise ValueError(f"{name} no corresponde a este visor: los datos son de otra versión")
+    return meta, stored
+
+
+def read_viewer(html: str, folder: str | Path | None = None) -> tuple[dict, bytes]:
+    meta, stored = read_stored(html, folder)
+    return meta, gzip.decompress(stored) if meta["gzip"] else stored
 
 
 def decode_variable(meta: dict, payload: bytes, name: str) -> dict[str, np.ndarray]:
@@ -316,7 +368,8 @@ def forecast_viewer(
     compress: bool = True,
     verbose: bool = True,
     extra: dict | None = None,
-) -> str:
+    data_file: str | None = None,
+) -> Viewer:
     import torch
 
     from .forecast import forecast
@@ -346,4 +399,5 @@ def forecast_viewer(
         truth_label,
         compress,
         extra,
+        data_file,
     )

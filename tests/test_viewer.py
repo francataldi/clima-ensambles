@@ -1,7 +1,10 @@
+import functools
+import http.server
 import os
 import re
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -12,9 +15,23 @@ from clima.ensemble import EnsembleConfig
 from clima.events import derived_field
 from clima.models.afno import AFNOConfig
 from clima.models.forecaster import Forecaster, save_forecaster
-from clima.viewer import MISSING, TEMPLATE, VARIABLES, build_viewer, decode_variable, dequantize_u16, forecast_viewer, quantize_u16, read_viewer, rebuild_viewer
+from clima.viewer import (
+    MISSING,
+    TEMPLATE,
+    VARIABLES,
+    build_viewer,
+    decode_variable,
+    dequantize_u16,
+    forecast_viewer,
+    quantize_u16,
+    read_meta,
+    read_stored,
+    read_viewer,
+    rebuild_viewer,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
+EMPTY_PAYLOAD = '<script id="payload" type="application/octet-stream"></script>'
 
 
 def tiny_model(store):
@@ -39,13 +56,13 @@ def sample(store):
 
 @pytest.fixture(scope="module")
 def viewer_html(store):
-    return forecast_viewer([tiny_model(store)], store, "2018-03-01T00", 8, 2, EnsembleConfig(members=5, batch=5), verbose=False)
+    return forecast_viewer([tiny_model(store)], store, "2018-03-01T00", 8, 2, EnsembleConfig(members=5, batch=5), verbose=False).html
 
 
 @pytest.mark.parametrize("compress", [True, False])
 def test_payload_roundtrip_within_quantization(store, sample, compress):
     members, truth, thresholds = sample
-    html = build_viewer(members, store.names, store.lat, store.lon, "2018-01-11T00", [0, 6, 12], truth, thresholds, ("t2m", "ws10", "z500", "msl"), compress=compress)
+    html = build_viewer(members, store.names, store.lat, store.lon, "2018-01-11T00", [0, 6, 12], truth, thresholds, ("t2m", "ws10", "z500", "msl"), compress=compress).html
     meta, payload = read_viewer(html)
     assert meta["gzip"] is compress
     assert len(payload) == meta["raw_bytes"]
@@ -69,6 +86,39 @@ def test_payload_roundtrip_within_quantization(store, sample, compress):
         assert set(meta["luts"]) >= {info["cmap"], *meta["view_luts"].values()}
     t2m = meta["variables"][0]
     assert t2m["units"] == "°C" and t2m["center"] == 0.0
+
+
+@pytest.mark.parametrize("compress", [True, False])
+def test_split_roundtrip_matches_single_file(store, sample, tmp_path, compress):
+    members, truth, thresholds = sample
+    args = (members, store.names, store.lat, store.lon, "2018-01-11T00", [0, 6, 12], truth, thresholds, ("t2m", "ws10"))
+    single = build_viewer(*args, compress=compress)
+    split = build_viewer(*args, compress=compress, data_file="visor.bin")
+    assert single.data is None and single.data_file is None
+    assert split.write(tmp_path / "visor.html") == [tmp_path / "visor.html", tmp_path / "visor.bin"]
+    html = (tmp_path / "visor.html").read_text(encoding="utf-8")
+    assert EMPTY_PAYLOAD in html
+    meta, payload = read_viewer(html, tmp_path)
+    single_meta, single_payload = read_viewer(single.html)
+    assert payload == single_payload and len(payload) == meta["raw_bytes"]
+    assert (tmp_path / "visor.bin").read_bytes() == read_stored(single.html)[1]
+    assert meta["data_url"] == "visor.bin" and "data_url" not in single_meta
+    assert {k: v for k, v in meta.items() if k not in ("data_url", "data_sha256")} == single_meta
+    with pytest.raises(ValueError, match="visor.bin"):
+        read_viewer(html)
+    (tmp_path / "visor.bin").write_bytes(b"otra cosa")
+    with pytest.raises(ValueError, match="otra versión"):
+        read_viewer(html, tmp_path)
+    for bad in ("datos/visor.bin", "../visor.bin", "con espacio.bin", ".oculto"):
+        with pytest.raises(ValueError, match="nombre suelto"):
+            build_viewer(*args, data_file=bad)
+
+
+def test_split_html_is_light(viewer_html):
+    split = rebuild_viewer(viewer_html, data_file="visor.bin")
+    assert len(split.html.encode("utf-8")) < 200_000
+    assert split.data == read_stored(viewer_html)[1]
+    assert EMPTY_PAYLOAD in split.html
 
 
 def test_quantize_handles_missing():
@@ -121,7 +171,7 @@ def test_forecast_viewer_contents(store, viewer_html):
 
 def test_rebuild_keeps_data_and_adds_presentation(viewer_html):
     meta, payload = read_viewer(viewer_html)
-    rebuilt = rebuild_viewer(viewer_html, repo="https://github.com/usuario/repo", model_text="texto del modelo")
+    rebuilt = rebuild_viewer(viewer_html, repo="https://github.com/usuario/repo", model_text="texto del modelo").html
     new_meta, new_payload = read_viewer(rebuilt)
     assert new_payload == payload
     assert new_meta["repo"] == "https://github.com/usuario/repo"
@@ -142,18 +192,44 @@ def test_viewer_script_rebuild(viewer_html, tmp_path):
     assert meta["model_text"]
 
 
-def test_viewer_script_end_to_end(store, tmp_path):
+def test_viewer_script_converts_between_modes(viewer_html, tmp_path):
+    script = ROOT / "scripts" / "viewer.py"
+    source = tmp_path / "solo" / "visor.html"
+    source.parent.mkdir()
+    source.write_text(viewer_html, encoding="utf-8")
+    split = tmp_path / "aparte" / "index.html"
+    proc = subprocess.run([sys.executable, str(script), "--rebuild", str(source), "--out", str(split), "--data-file", "visor.bin"], capture_output=True, text=True, timeout=300)
+    assert proc.returncode == 0, proc.stderr
+    assert "visor.bin" in proc.stdout
+    split_html = split.read_text(encoding="utf-8")
+    assert len(split_html.encode("utf-8")) < 200_000 and EMPTY_PAYLOAD in split_html
+    assert (split.parent / "visor.bin").read_bytes() == read_stored(viewer_html)[1]
+    meta, payload = read_viewer(split_html, split.parent)
+    assert payload == read_viewer(viewer_html)[1]
+    assert meta["data_url"] == "visor.bin" and meta["repo"].startswith("https://github.com/")
+    back = tmp_path / "vuelta" / "visor.html"
+    proc = subprocess.run([sys.executable, str(script), "--rebuild", str(split), "--out", str(back)], capture_output=True, text=True, timeout=300)
+    assert proc.returncode == 0, proc.stderr
+    back_html = back.read_text(encoding="utf-8")
+    assert "data_url" not in read_meta(back_html)
+    assert read_stored(back_html)[1] == read_stored(viewer_html)[1]
+    assert sorted(p.name for p in back.parent.iterdir()) == ["visor.html"]
+    proc = subprocess.run([sys.executable, str(script), "--rebuild", str(source), "--out", str(split), "--data-file", "../afuera.bin"], capture_output=True, text=True, timeout=300)
+    assert proc.returncode != 0 and "nombre suelto" in proc.stderr
+
+
+@pytest.mark.parametrize("data_file", [None, "datos.bin"])
+def test_viewer_script_end_to_end(store, tmp_path, data_file):
     ckpt = tmp_path / "modelo.pt"
     save_forecaster(ckpt, tiny_model(store))
     out = tmp_path / "visor" / "visor.html"
-    cmd = [
-        sys.executable, str(ROOT / "scripts" / "viewer.py"), "--checkpoints", str(ckpt), "--data", str(store.root),
-        "--init", "2018-03-02T06", "--steps", "4", "--every", "1", "--members", "3", "--variables", "t2m", "z500",
-        "--device", "cpu", "--out", str(out),
-    ]
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+    cmd = [sys.executable, str(ROOT / "scripts" / "viewer.py"), "--checkpoints", str(ckpt), "--data", str(store.root), "--device", "cpu", "--out", str(out)]
+    options = ["--init", "2018-03-02T06", "--steps", "4", "--every", "1", "--members", "3", "--variables", "t2m", "z500"]
+    proc = subprocess.run(cmd + options + (["--data-file", data_file] if data_file else []), capture_output=True, text=True, timeout=600)
     assert proc.returncode == 0, proc.stderr
-    meta, _ = read_viewer(out.read_text(encoding="utf-8"))
+    assert sorted(p.name for p in out.parent.iterdir()) == sorted(["visor.html", *([data_file] if data_file else [])])
+    meta, _ = read_viewer(out.read_text(encoding="utf-8"), out.parent)
+    assert meta.get("data_url") == data_file
     assert [v["name"] for v in meta["variables"]] == ["t2m", "z500"]
     assert meta["lead_hours"] == [0, 6, 12, 18, 24]
     assert "condiciones iniciales + ruido" in meta["subtitle"]
@@ -215,3 +291,40 @@ def test_viewer_runs_in_browser(viewer_html, tmp_path):
             assert errors == []
         finally:
             browser.close()
+
+
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def test_split_viewer_loads_from_server_and_explains_file(viewer_html, tmp_path):
+    sync_api = pytest.importorskip("playwright.sync_api")
+    rebuild_viewer(viewer_html, data_file="visor.bin").write(tmp_path / "index.html")
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(tmp_path)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with sync_api.sync_playwright() as p:
+            browser = _browser(p)
+            try:
+                page = browser.new_page(viewport={"width": 1400, "height": 850})
+                errors = []
+                page.on("pageerror", lambda e: errors.append(str(e)))
+                page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+                page.goto(f"http://127.0.0.1:{server.server_port}/")
+                page.wait_for_function("document.body.dataset.ready === '1' || document.body.dataset.error", timeout=30000)
+                assert page.evaluate("document.body.dataset.error || ''") == ""
+                box = page.locator("#map").bounding_box()
+                page.mouse.click(box["x"] + box["width"] * 0.2, box["y"] + box["height"] * 0.3)
+                page.wait_for_function("document.getElementById('point').textContent.startsWith('Punto elegido')", timeout=5000)
+                assert errors == []
+                local = browser.new_page(viewport={"width": 1400, "height": 850})
+                local.goto((tmp_path / "index.html").as_uri())
+                local.wait_for_function("document.body.dataset.error", timeout=30000)
+                text = local.locator("#loading-text").inner_text()
+                assert "servidor" in text and "un solo archivo" in text
+            finally:
+                browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()

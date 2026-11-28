@@ -4,7 +4,7 @@ from pathlib import Path
 import _path
 
 from clima.ensemble import STRATEGIES
-from clima.viewer import DEFAULT_VARIABLES, VARIABLES, forecast_viewer, read_viewer, rebuild_viewer
+from clima.viewer import DEFAULT_VARIABLES, VARIABLES, Viewer, check_data_file, forecast_viewer, read_meta, rebuild_viewer
 
 TITLE = "El clima de los próximos 10 días, según una IA"
 DESCRIPTION = "Una red neuronal pronostica el clima de todo el planeta y muestra 20 futuros posibles. Tocá cualquier punto del mapa y compará con lo que pasó de verdad."
@@ -16,7 +16,7 @@ ABOUT = (
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="genera un visor HTML autocontenido (un solo archivo) del pronostico por ensamble")
+    parser = argparse.ArgumentParser(description="genera un visor HTML del pronostico por ensamble: autocontenido (un solo archivo) o con los datos aparte (--data-file)")
     parser.add_argument("--checkpoints", nargs="+", default=None)
     parser.add_argument("--data", default="data/era5_64x32")
     parser.add_argument("--init", default="2020-12-28T00")
@@ -36,15 +36,22 @@ def main() -> None:
     parser.add_argument("--description", default=DESCRIPTION, help="texto de la vista previa cuando se comparte el link")
     parser.add_argument("--page-url", default=PAGE, help="direccion publica del visor, para la vista previa al compartirlo")
     parser.add_argument("--image-url", default=PAGE + "img/visor.jpg", help="imagen de la vista previa al compartirlo")
-    parser.add_argument("--rebuild", default=None, help="visor ya generado: lo vuelve a armar con la plantilla actual sin correr el modelo")
+    parser.add_argument("--rebuild", default=None, help="visor ya generado (de un solo archivo o con datos aparte): lo vuelve a armar con la plantilla actual sin correr el modelo")
+    parser.add_argument("--data-file", default=None, help="deja los datos en un archivo aparte con este nombre, al lado del HTML (por ejemplo visor.bin); el HTML necesita abrirse desde un servidor")
     parser.add_argument("--out", default="runs/visor/visor.html")
     args = parser.parse_args()
+    if args.data_file:
+        try:
+            check_data_file(args.data_file)
+        except ValueError as err:
+            parser.error(str(err))
     extra = {"repo": args.repo or None, "model_text": args.about or None, "description": args.description or None, "page_url": args.page_url or None, "image_url": args.image_url or None}
     if args.rebuild:
-        source = Path(args.rebuild).read_text(encoding="utf-8")
-        meta, _ = read_viewer(source)
+        source = Path(args.rebuild)
+        html = source.read_text(encoding="utf-8")
+        meta = read_meta(html)
         subtitle = plain_subtitle(meta["members"], len(meta["lon"]), len(meta["lat"]))
-        write(rebuild_viewer(source, title=args.title, subtitle=subtitle, **extra), Path(args.out))
+        write(rebuild_viewer(html, source.parent, args.data_file, title=args.title, subtitle=subtitle, **extra), Path(args.out))
         return
     if not args.checkpoints:
         parser.error("hace falta --checkpoints o --rebuild")
@@ -65,18 +72,24 @@ def main() -> None:
         raise SystemExit(f"la estrategia {name} no esta disponible: {reason}")
     ens = strategy_config(name, EnsembleConfig(members=args.members, ic_scale=args.ic_scale, batch=min(args.members, 25)))
     subtitle = plain_subtitle(args.members, len(store.lon), len(store.lat)) + f" · {STRATEGY_LABELS[name]}"
-    html = forecast_viewer(models, store, args.init, args.steps, args.every, ens, tuple(args.variables), device, args.seed, args.title, subtitle, args.truth_label, not args.no_gzip, extra=extra)
-    write(html, Path(args.out))
+    viewer = forecast_viewer(
+        models, store, args.init, args.steps, args.every, ens, tuple(args.variables), device, args.seed, args.title, subtitle, args.truth_label, not args.no_gzip, extra=extra, data_file=args.data_file
+    )
+    write(viewer, Path(args.out))
 
 
 def plain_subtitle(members: int, width: int, height: int) -> str:
     return f"{members} futuros posibles calculados por una red neuronal · mapa de {width}×{height} puntos"
 
 
-def write(html: str, out: Path) -> None:
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(html, encoding="utf-8")
-    print(f"visor en {out} ({out.stat().st_size / 1e6:.1f} MB)")
+def size_text(path: Path) -> str:
+    size = path.stat().st_size
+    return f"{size / 1e6:.1f} MB" if size >= 1e6 else f"{size / 1e3:.0f} kB"
+
+
+def write(viewer: Viewer, out: Path) -> None:
+    page, *data = viewer.write(out)
+    print(f"visor en {page} ({size_text(page)})" + "".join(f", datos en {path} ({size_text(path)})" for path in data))
 
 
 if __name__ == "__main__":
