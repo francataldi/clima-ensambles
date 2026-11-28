@@ -12,7 +12,7 @@ flowchart LR
     D -- "rollout 1 → 2 → 4 pasos" --> C
     D --> E["ensamble de 50<br/>condiciones iniciales perturbadas + ruido aprendido"]
     E --> F["evaluación 2020<br/>RMSE · ACC · CRPS · rangos · Brier · ROC"]
-    E --> G["visor autocontenido<br/>un solo HTML"]
+    E --> G["visor<br/>HTML liviano + datos aparte"]
 ```
 
 - **Datos.** ERA5 regrillado por WeatherBench 2 a 64×32 (5,625°), cada 6 horas. Son 18 canales: `t2m`, `u10`, `v10`, `msl`; `z`, `t`, `u`, `v` en 250, 500 y 850 hPa; `q` en 500 y 850 hPa. Entrenamiento 1990-2017, validación 2018-2019, prueba 2020.
@@ -69,7 +69,7 @@ $$
 - **Intervalos de confianza.** Bootstrap por bloques circulares sobre las inicializaciones, con 1.000 remuestreos al 95%. El bloque cubre el largo de un pronóstico, porque pronósticos vecinos comparten errores. Las diferencias entre estrategias usan las mismas fechas y el mismo remuestreo, así que el intervalo es pareado.
 - **Horizonte útil.** El plazo en que el ACC cruza 0,6, interpolado entre plazos, con su intervalo bootstrap.
 - **Eventos.** "Sobre el percentil 90" por punto de grilla, mes y hora, calculado con 1990-2017. La probabilidad pronosticada es la fracción de miembros que lo supera. Se reportan Brier, Brier justo, su descomposición, el Brier skill score contra la climatología y el área bajo la curva ROC, por región.
-- **Visor.** Un solo HTML sin dependencias externas. Los campos van cuantizados: la media en uint16 y los desvíos de cada miembro en int8, todo comprimido con gzip y embebido en base64.
+- **Visor.** Sin dependencias externas. Los campos van cuantizados: la media en uint16 y los desvíos de cada miembro en int8, todo comprimido con gzip. Hay dos formas: un solo HTML con los datos embebidos en base64, que se abre con doble clic, y la que se publica en GitHub Pages, un HTML de 125 kB que baja los datos de `docs/visor.bin` (5,8 MB). Así un cambio de texto en la plantilla cuesta kilobytes en la historia de git y no 8 MB.
 
 ## Las mediciones, con su nombre técnico
 
@@ -123,7 +123,7 @@ python scripts/evaluate.py --checkpoints runs/afno/best.pt --start 2020-01-01 --
 python scripts/compare_ensembles.py --checkpoints runs/afno/best.pt --start 2020-01-01 --end 2020-12-31T18 --every 12 --members 30 --out runs/comparacion
 python scripts/calibrate_ensemble.py --checkpoints runs/afno/best.pt --start 2019-01-01 --end 2019-12-31T18 --every 12 --members 30 --out runs/calibracion
 python scripts/forecast.py --checkpoints runs/afno/best.pt --init 2020-12-28T00 --steps 40 --members 50 --out runs/pronostico
-python scripts/viewer.py --checkpoints runs/afno/best.pt --init 2020-12-28T00 --members 20 --out docs/index.html
+python scripts/viewer.py --checkpoints runs/afno/best.pt --init 2020-12-28T00 --members 20 --out docs/index.html --data-file visor.bin
 ```
 
 | Archivo que queda | Qué tiene |
@@ -164,7 +164,7 @@ python scripts/train.py --config configs/sintetico_cpu.yaml
 | Scorecard desde un `metrics.json` | `scripts/scorecard.py` | segundos |
 | Pronóstico y pluma para un punto | `scripts/forecast.py` | segundos |
 | Armar el visor | `scripts/viewer.py` | segundos |
-| Rearmar el visor sin correr el modelo | `scripts/viewer.py --rebuild docs/index.html --out docs/index.html` | segundos |
+| Rearmar el visor sin correr el modelo | `scripts/viewer.py --rebuild docs/index.html --out docs/index.html --data-file visor.bin` | segundos |
 | Todo, desde la descarga, en Windows | `entrenar_todo.bat` | una noche |
 | Solo las mediciones y el visor, en Windows | `medir_todo.bat` | ~2 h |
 | Que la PC no se suspenda mientras corre | `mantener_despierta.bat` | lo lanzan los otros dos |
@@ -188,7 +188,7 @@ clima/
   compare.py              comparación de estrategias y barrido de la perturbación inicial
   scorecard.py, plots.py  scorecard y figuras con un estilo común
   forecast.py             pronóstico para una fecha y pluma en un punto
-  viewer.py, viewer.html  visor interactivo autocontenido
+  viewer.py, viewer.html  visor interactivo: un solo HTML, o HTML liviano con los datos aparte
   train.py                etapas, retoma, registro por época
 scripts/                  un punto de entrada por paso
 configs/                  principal.yaml (real) y sintetico_cpu.yaml (prueba rápida)
