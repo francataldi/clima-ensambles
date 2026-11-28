@@ -39,6 +39,8 @@ def main() -> None:
     plot_strategy_scores(sweep, out, variables, title="Cuánto perturbar el arranque", filename="calibracion.png")
     for line in summary_lines(sweep, variables[0] if variables else "z500"):
         print(line)
+    (out / "mejor_escala.txt").write_text(f"{sweep['mejor_escala']:g}", encoding="ascii")
+    print(f"mejor escala de la perturbacion inicial: {sweep['mejor_escala']:g}")
     print(f"resultados en {out}")
 
 

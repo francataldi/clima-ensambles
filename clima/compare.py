@@ -72,7 +72,26 @@ def sweep_ic_scale(
         results[name] = evaluate(models, store, start, end, steps, every, replace(base, ic_scale=float(scale)), max_inits, device, seed, verbose, event_metrics=False)
     reference = f"ci={base.ic_scale:g}" if f"ci={base.ic_scale:g}" in results else next(iter(results), None)
     paired_skill(results, reference, seed)
-    return {"strategies": results, "skipped": {}, "labels": labels, "reference": reference}
+    sweep = {"strategies": results, "skipped": {}, "labels": labels, "reference": reference, "scales": {f"ci={s:g}": float(s) for s in scales}}
+    sweep["mejor_escala"] = best_scale(sweep)
+    return sweep
+
+
+def best_scale(sweep: dict, variables: tuple[str, ...] = ("z500", "t850", "t2m", "u10")) -> float | None:
+    results = sweep["strategies"]
+    reference = sweep.get("reference")
+    if reference not in results:
+        return None
+    base = np.asarray(results[reference]["crps"], dtype=np.float64)
+    names = results[reference]["channels"]
+    cols = [names.index(v) for v in variables if v in names] or list(range(len(names)))
+    scores = {}
+    for name, r in results.items():
+        crps = np.asarray(r["crps"], dtype=np.float64)
+        skill = 1.0 - crps[1:, cols] / np.maximum(base[1:, cols], 1e-12)
+        scores[name] = float(np.mean(skill))
+    winner = max(scores, key=scores.get)
+    return sweep["scales"][winner]
 
 
 def paired_skill(results: dict, reference: str | None, seed: int = 0) -> None:

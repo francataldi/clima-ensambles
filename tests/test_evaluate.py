@@ -167,6 +167,7 @@ def test_scripts_evaluate_and_calibrate_end_to_end(store, tmp_path):
     cmd = [sys.executable, str(ROOT / "scripts" / "calibrate_ensemble.py"), *common, *sizes, "--variables", "z500", "t2m", "--out", str(out)]
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
     assert proc.returncode == 0, proc.stderr
+    assert float((out / "mejor_escala.txt").read_text()) in (0.2, 0.5)
     for name in ("comparacion.json", "comparacion_ensambles.csv", "calibracion.png"):
         assert (out / name).exists(), name
 
