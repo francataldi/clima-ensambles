@@ -33,14 +33,15 @@ def test_batch_files_are_ascii_crlf_and_point_to_real_files():
 
 
 def test_documents_point_to_real_files():
-    for doc in ("README.md", "TECNICO.md"):
+    for doc in ("README.md", "README.en.md", "TECNICO.md"):
         text = (ROOT / doc).read_text(encoding="utf-8")
         for ref in set(re.findall(r"(?:scripts|configs|docs/img)/[\w./-]+\.(?:py|yaml|png|jpg|gif)", text)):
             assert (ROOT / ref).exists(), f"{doc}: {ref}"
         for ref in set(re.findall(r"`(\w+\.bat)`", text)):
             assert (ROOT / ref).exists(), f"{doc}: {ref}"
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "TECNICO.md" in readme and "workflows/tests.yml" in readme
+    assert "TECNICO.md" in readme and "workflows/tests.yml" in readme and "README.en.md" in readme
+    assert "README.md" in (ROOT / "README.en.md").read_text(encoding="utf-8")
     assert (ROOT / ".github" / "workflows" / "tests.yml").exists()
 
 

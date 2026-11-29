@@ -16,6 +16,8 @@
 
 <sub>No hay que instalar nada. Tocá cualquier punto del mapa y ves los futuros posibles para ese lugar, al lado de lo que pasó de verdad.</sub>
 
+[Read in English](README.en.md)
+
 </div>
 
 ---
