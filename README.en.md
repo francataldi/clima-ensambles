@@ -122,6 +122,8 @@ There are four ways of making different futures. They were compared on the same 
 
 **Why it matters:** an average is no use to decide whether to prepare for a heat wave. A probability is.
 
+**A side finding.** The threshold was computed from 1990 to 2017. In 2020, that heat which should happen 10 times in 100 happened **18 times in 100** over the whole planet and 15 in 100 over South America. That is what a warming climate looks like: what was rare thirty years ago is not so rare anymore.
+
 ### 6. It lands close to published results at this resolution
 
 The map the network uses is coarse: each point covers about 600 km. At that same resolution there are published results in the WeatherBench benchmark, computed the same way but over 2017 and 2018, so the comparison is indicative.

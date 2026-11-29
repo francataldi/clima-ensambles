@@ -122,6 +122,8 @@ Hay cuatro maneras de fabricar futuros distintos. Se compararon con las mismas f
 
 **Por qué importa:** un promedio no sirve para decidir si hay que prepararse para una ola de calor. Una probabilidad sí.
 
+**Un dato que apareció de rebote.** El umbral se calculó con los años 1990 a 2017. En 2020, ese calor que tendría que pasar 10 de cada 100 veces pasó **18 de cada 100** en todo el planeta y 15 de cada 100 en Sudamérica. Es lo que se espera en un clima que se calienta: lo raro de hace treinta años ya no es tan raro.
+
 ### 6. Queda cerca de lo publicado a esta resolución
 
 El mapa que usa la red es grueso: cada punto cubre unos 600 km. A esa misma resolución hay resultados publicados en el benchmark WeatherBench, medidos con la misma cuenta pero sobre 2017 y 2018, así que la comparación es orientativa.
