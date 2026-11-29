@@ -9,15 +9,7 @@ def toa_insolation(times: np.ndarray, lat: np.ndarray, lon: np.ndarray) -> np.nd
     t = np.asarray(times, dtype="datetime64[s]")
     days = (t - np.datetime64("2000-01-01T12:00:00", "s")).astype(np.float64) / 86400.0
     gamma = 2.0 * np.pi * ((days % 365.2422) / 365.2422)
-    decl = (
-        0.006918
-        - 0.399912 * np.cos(gamma)
-        + 0.070257 * np.sin(gamma)
-        - 0.006758 * np.cos(2 * gamma)
-        + 0.000907 * np.sin(2 * gamma)
-        - 0.002697 * np.cos(3 * gamma)
-        + 0.00148 * np.sin(3 * gamma)
-    )
+    decl = 0.006918 - 0.399912 * np.cos(gamma) + 0.070257 * np.sin(gamma) - 0.006758 * np.cos(2 * gamma) + 0.000907 * np.sin(2 * gamma) - 0.002697 * np.cos(3 * gamma) + 0.00148 * np.sin(3 * gamma)
     distance = 1.000110 + 0.034221 * np.cos(gamma) + 0.001280 * np.sin(gamma) + 0.000719 * np.cos(2 * gamma) + 0.000077 * np.sin(2 * gamma)
     hours = (t - t.astype("datetime64[D]")).astype(np.float64) / 3600.0
     phi = np.deg2rad(lat)[None, :, None]
