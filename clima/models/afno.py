@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 
 import torch
@@ -83,11 +84,11 @@ class DropPath(nn.Module):
 
 
 class Block(nn.Module):
-    def __init__(self, cfg: AFNOConfig, drop_path: float) -> None:
+    def __init__(self, cfg, drop_path: float, mixer: nn.Module | None = None) -> None:
         super().__init__()
         hidden = int(cfg.dim * cfg.mlp_ratio)
         self.norm1 = nn.LayerNorm(cfg.dim)
-        self.filter = AFNO2D(cfg.dim, cfg.num_blocks, cfg.sparsity, cfg.mode_fraction)
+        self.filter = mixer if mixer is not None else AFNO2D(cfg.dim, cfg.num_blocks, cfg.sparsity, cfg.mode_fraction)
         self.norm2 = nn.LayerNorm(cfg.dim)
         self.mlp = nn.Sequential(
             nn.Linear(cfg.dim, hidden),
@@ -104,7 +105,7 @@ class Block(nn.Module):
 
 
 class AFNONet(nn.Module):
-    def __init__(self, in_channels: int, out_channels: int, height: int, width: int, cfg: AFNOConfig) -> None:
+    def __init__(self, in_channels: int, out_channels: int, height: int, width: int, cfg, mixer: Callable[[], nn.Module] | None = None) -> None:
         super().__init__()
         if height % cfg.patch or width % cfg.patch:
             raise ValueError("grid must be divisible by patch")
@@ -116,7 +117,7 @@ class AFNONet(nn.Module):
         self.pos = nn.Parameter(torch.zeros(1, self.h, self.w, cfg.dim))
         nn.init.trunc_normal_(self.pos, std=0.02)
         rates = torch.linspace(0, cfg.drop_path, cfg.depth).tolist()
-        self.blocks = nn.ModuleList([Block(cfg, r) for r in rates])
+        self.blocks = nn.ModuleList([Block(cfg, r, None if mixer is None else mixer()) for r in rates])
         self.norm = nn.LayerNorm(cfg.dim)
         self.head = nn.Linear(cfg.dim, out_channels * cfg.patch * cfg.patch, bias=False)
         nn.init.zeros_(self.head.weight)

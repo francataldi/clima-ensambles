@@ -17,8 +17,7 @@ from torch.utils.data import DataLoader
 
 from .data.dataset import ForecastDataset
 from .data.store import Era5Store
-from .models.afno import AFNOConfig
-from .models.forecaster import Forecaster, load_forecaster, save_forecaster
+from .models.forecaster import Forecaster, default_model, load_forecaster, model_config, save_forecaster
 
 LOG_NAME = "train_log.csv"
 LEGACY_LOG = "metrics.csv"
@@ -40,7 +39,7 @@ class TrainConfig:
     data_dir: str = "data/era5_64x32"
     train_range: tuple[str, str] = ("1990-01-01", "2017-12-31T18")
     val_range: tuple[str, str] = ("2018-01-01", "2019-12-31T18")
-    model: dict = field(default_factory=lambda: AFNOConfig().to_dict())
+    model: dict = field(default_factory=default_model)
     stages: list[dict] = field(
         default_factory=lambda: [
             {"rollout": 1, "epochs": 40, "lr": 5e-4},
@@ -68,8 +67,8 @@ class TrainConfig:
     def from_yaml(cls, path: str | Path) -> TrainConfig:
         with open(path, encoding="utf-8") as f:
             data = yaml.safe_load(f) or {}
-        base = cls()
-        model = {**base.model, **data.pop("model", {})}
+        given = data.pop("model", None) or {}
+        model = {**default_model(given.get("arch", "afno")), **given}
         for key in ("train_range", "val_range", "headline"):
             if key in data:
                 data[key] = tuple(data[key])
@@ -251,7 +250,7 @@ def train(cfg: TrainConfig) -> Path:
     out = Path(cfg.out_dir)
     out.mkdir(parents=True, exist_ok=True)
     (out / "config.json").write_text(json.dumps(asdict(cfg), indent=2), encoding="utf-8")
-    model = Forecaster.from_store(store, AFNOConfig(**cfg.model)).to(device)
+    model = Forecaster.from_store(store, model_config(cfg.model)).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=cfg.stages[0]["lr"], weight_decay=cfg.weight_decay, betas=(0.9, 0.95))
     state_path = out / "state.pt"
     position = {"stage": 0, "epoch": 0, "step": 0}
