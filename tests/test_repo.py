@@ -25,7 +25,7 @@ def test_batch_files_are_ascii_crlf_and_point_to_real_files():
         assert 'cd /d "%~dp0"' in text and "buscar_python.bat" in text and "-m pytest" in text
         assert text.count("(") == text.count(")")
         for line in text.splitlines():
-            if '"%PY%"' in line and not line.startswith("if not exist") and "pytest" not in line:
+            if '"%PY%"' in line and not line.rstrip().endswith("(") and "pytest" not in line:
                 assert "|| (pause & exit /b 1)" in line, f"{name}: {line}"
         titles = re.findall(r"^title (\d+)/(\d+) ", text, flags=re.M)
         assert [int(a) for a, _ in titles] == list(range(1, len(titles) + 1))
