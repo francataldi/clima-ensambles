@@ -162,8 +162,6 @@ def _loader(ds: ForecastDataset, cfg: TrainConfig, shuffle: bool, device: torch.
 def _anomaly_correlation(pred: torch.Tensor, true: torch.Tensor, clim: torch.Tensor, w: torch.Tensor) -> torch.Tensor:
     fa = pred - clim
     oa = true - clim
-    fa = fa - (fa * w).mean(dim=(-2, -1), keepdim=True)
-    oa = oa - (oa * w).mean(dim=(-2, -1), keepdim=True)
     num = (fa * oa * w).mean(dim=(-2, -1))
     den = torch.sqrt((fa**2 * w).mean(dim=(-2, -1)) * (oa**2 * w).mean(dim=(-2, -1)))
     return num / den.clamp_min(1e-12)
