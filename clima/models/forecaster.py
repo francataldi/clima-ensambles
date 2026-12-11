@@ -8,6 +8,21 @@ from ..data.dataset import N_DYNAMIC
 from ..data.store import Era5Store
 from ..noise import fair_crps, smooth_noise
 from .afno import AFNOConfig, AFNONet
+from .sfno import SFNOConfig, sfno_net
+
+ARCHITECTURES = {"afno": AFNOConfig, "sfno": SFNOConfig}
+
+
+def model_config(values: dict) -> AFNOConfig | SFNOConfig:
+    values = dict(values)
+    arch = values.pop("arch", "afno")
+    if arch not in ARCHITECTURES:
+        raise ValueError(f"arquitectura desconocida {arch}: opciones {', '.join(ARCHITECTURES)}")
+    return ARCHITECTURES[arch](**values)
+
+
+def default_model(arch: str = "afno") -> dict:
+    return model_config({"arch": arch}).to_dict()
 
 
 def static_planes(store: Era5Store) -> np.ndarray:
@@ -37,7 +52,7 @@ class Forecaster(nn.Module):
         std: np.ndarray,
         diff_std: np.ndarray,
         lat: np.ndarray,
-        cfg: AFNOConfig = AFNOConfig(),
+        cfg: AFNOConfig | SFNOConfig = AFNOConfig(),
     ) -> None:
         super().__init__()
         H, W = static.shape[1:]
@@ -50,10 +65,14 @@ class Forecaster(nn.Module):
         w = np.cos(np.deg2rad(lat))
         self.register_buffer("lat_weights", torch.from_numpy((w / w.mean()).astype(np.float32)).view(1, 1, -1, 1))
         self.lat = np.asarray(lat)
-        self.net = AFNONet(n_channels + N_DYNAMIC + static.shape[0] + cfg.noise_channels, n_channels, H, W, cfg)
+        in_channels = n_channels + N_DYNAMIC + static.shape[0] + cfg.noise_channels
+        if isinstance(cfg, SFNOConfig):
+            self.net = sfno_net(in_channels, n_channels, H, W, cfg, self.lat)
+        else:
+            self.net = AFNONet(in_channels, n_channels, H, W, cfg)
 
     @classmethod
-    def from_store(cls, store: Era5Store, cfg: AFNOConfig) -> Forecaster:
+    def from_store(cls, store: Era5Store, cfg: AFNOConfig | SFNOConfig) -> Forecaster:
         return cls(
             len(store.names),
             static_planes(store),
@@ -145,7 +164,7 @@ def save_forecaster(path, model: Forecaster, extra: dict | None = None) -> None:
 def load_forecaster(path, device: str | torch.device = "cpu") -> tuple[Forecaster, dict]:
     payload = torch.load(path, map_location="cpu", weights_only=False)
     state = payload["state"]
-    cfg = AFNOConfig(**payload["cfg"])
+    cfg = model_config(payload["cfg"])
     model = Forecaster(
         payload["n_channels"],
         state["static"].numpy(),

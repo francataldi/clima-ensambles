@@ -1,10 +1,12 @@
 import csv
 
+import numpy as np
 import pytest
 import torch
 
+from clima.metrics import acc, lat_weights
 from clima.models.afno import AFNOConfig
-from clima.train import LOG_NAME, TrainConfig, TrainLog, train
+from clima.train import LOG_NAME, TrainConfig, TrainLog, _anomaly_correlation, train
 
 TINY = AFNOConfig(dim=16, depth=1, num_blocks=2, patch=2, dropout=0.1, noise_channels=2)
 
@@ -100,3 +102,14 @@ def test_train_log_upsert_columns_and_write_errors(tmp_path):
     blocked.path.mkdir(parents=True)
     assert not blocked.add({"stage": 0, "epoch": 1})
     assert len(blocked.rows) == 1
+
+
+def test_validation_acc_is_the_same_as_the_evaluation_acc():
+    rng = np.random.default_rng(0)
+    lat = np.linspace(-87.2, 87.2, 32)
+    pred, true, clim = (rng.normal(size=(2, 3, 32, 64)) + 0.5 for _ in range(3))
+    w = lat_weights(lat)
+    expected = acc(pred, true, clim, w)
+    weights = torch.from_numpy(w).view(1, 1, -1, 1)
+    got = _anomaly_correlation(*(torch.from_numpy(x) for x in (pred, true, clim)), weights)
+    assert np.allclose(got.numpy(), expected, atol=1e-10)
