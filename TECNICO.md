@@ -71,7 +71,7 @@ $$
 \mathrm{CRPS}_{\text{justo}} = \frac{1}{M}\sum_{i=1}^{M}\lvert x_i - y\rvert \;-\; \frac{1}{2M(M-1)}\sum_{i=1}^{M}\sum_{j=1}^{M}\lvert x_i - x_j\rvert
 $$
 
-- **Ensamble.** El miembro 0 es el control: sin perturbación y con ruido cero. El resto suma a las condiciones iniciales un campo gaussiano suave (`ic_scale: 0.5` desvíos de la tendencia de 6 horas, `length_scale: 6`), independiente por canal, y muestrea los canales de ruido del modelo en cada paso.
+- **Ensamble.** El miembro 0 es el control: sin perturbación y con ruido cero. El resto suma a las condiciones iniciales un campo gaussiano suave (`ic_scale` desvíos de la tendencia de 6 horas, `length_scale: 6`; la configuración trae 0,5 y `medir_todo.bat` usa la que elige `calibrate_ensemble.py` con 2019, que hoy es 0,3), independiente por canal, y muestrea los canales de ruido del modelo en cada paso.
 - **Métricas.** RMSE y dispersión se agregan como en WeatherBench 2, con la raíz después de promediar sobre inicializaciones. La dispersión lleva la corrección por tamaño finito:
 
 $$
@@ -104,46 +104,67 @@ Se calcula para el RMSE de la media global y en los polos y para el CRPS. Si los
 
 ## Las mediciones, con su nombre técnico
 
-Todos los valores son de la evaluación sobre 2020: 181 inicializaciones, una cada 2 días, 20 pasos (5 días) y 50 miembros con la estrategia `ci+ruido`.
+Todos los valores son de la evaluación sobre 2020: 178 inicializaciones, una cada 2 días, 40 pasos (10 días) y 50 miembros con la estrategia `ci+ruido` y `ic_scale` 0,3 (elegida con 2019). Entre paréntesis, el intervalo del 95% por bootstrap por bloques: 1.000 remuestreos de bloques de 5 inicializaciones seguidas (10 días), para respetar que dos inicializaciones cercanas no son independientes. El RMSE va con la raíz después de promediar (WeatherBench 2).
 
 | Medición | Resultado | De dónde sale |
 |---|---|---|
-| RMSE de z500 a 1, 3 y 5 días, media del ensamble | 83, 251 y 433 m²/s² | `runs/evaluacion/metrics.csv` |
-| RMSE de z500, control | 90, 299 y 562 m²/s² | ídem |
-| RMSE de z500, persistencia y climatología | 577, 924 y 1021; 809 | ídem |
-| RMSE de t2m a 1 y 5 días, media y control | 0,74 y 1,55 K; 0,74 y 1,88 K | ídem |
-| RMSE de u10 a 1 y 5 días, media y control | 0,82 y 2,40 m/s; 0,85 y 3,11 m/s | ídem |
-| ACC del control en z500 a 1, 3 y 5 días | 0,99, 0,93 y 0,77 | ídem |
-| Mejora de RMSE de la media frente al control a 5 días | 23% en z500, 18% en t2m, 23% en u10 | `runs/evaluacion/scorecard.csv` |
-| Dispersión sobre RMSE de la media, 3 a 5 días | 0,95 | `metrics.csv`, columna `spread_skill` |
-| Dispersión sobre RMSE de la media, 6 horas y 1 día | cerca de 2,3 y de 1,2 en z500; de 2,3 y de 1,45 en t2m, leído de `estrategias.png` | `runs/comparacion` |
-| Área ROC de `t2m > p90`, global, a 1 y 5 días | 0,93 y 0,84 | `runs/evaluacion/eventos.csv` |
-| Área ROC de `t2m > p90`, Sudamérica, a 1 y 5 días | 0,91 y 0,82 | ídem |
-| Brier skill score de `t2m > p90`, global, a 1 día | 0,46 | ídem |
-| CRPS de `ci+ruido` frente a `ci` a 5 días | 8% mejor en z500 | `runs/comparacion/comparacion_ensambles.csv`, 121 inicializaciones y 30 miembros |
-| Dispersión sobre RMSE de `ruido` y `mc_dropout` | 0,6 a 0,7 | ídem |
-| Frecuencia observada de `t2m > p90` en 2020, global y Sudamérica | 0,18 y 0,15 | `runs/evaluacion/eventos.csv`, columna `base_rate` |
+| RMSE de z500, media del ensamble | 1 d: 82,9 (81,7 a 84,0); 3 d: 256 (251 a 262); 5 d: 446 (434 a 456); 10 d: 701 (684 a 719) m²/s² | `runs/evaluacion/metrics.json` |
+| RMSE de z500, control | 1 d: 89,8 (88,6 a 91,2); 3 d: 301 (294 a 308); 5 d: 566 (551 a 580); 10 d: 1009 (985 a 1035) | ídem |
+| RMSE de z500, persistencia | 1 d: 579 (568 a 592); 3 d: 929 (906 a 957); 5 d: 1026 (1007 a 1047); 10 d: 1104 (1084 a 1124) | ídem |
+| RMSE de z500, climatología | 803 | ídem |
+| RMSE de t850, media y control | 5 d: 2,06 (2,02 a 2,10) y 2,54 (2,49 a 2,59) K; 10 d: 2,94 (2,88 a 3,00) y 4,08 (3,99 a 4,17) K | ídem |
+| RMSE de t2m, media del ensamble | 1 d: 0,725 (0,714 a 0,736); 3 d: 1,15 (1,13 a 1,17); 5 d: 1,59 (1,55 a 1,63); 10 d: 2,16 (2,09 a 2,22) K | ídem |
+| RMSE de t2m, control | 1 d: 0,740 (0,729 a 0,752); 3 d: 1,26 (1,24 a 1,28); 5 d: 1,88 (1,84 a 1,92); 10 d: 2,91 (2,83 a 3,00) K | ídem |
+| RMSE de t2m, persistencia y climatología | 1 d: 1,71; 5 d: 2,89; 10 d: 3,17; climatología 2,38 K | ídem |
+| RMSE de u10, media y control | 1 d: 0,812 y 0,852; 5 d: 2,45 (2,41 a 2,49) y 3,12 (3,07 a 3,17); 10 d: 3,21 (3,17 a 3,26) y 4,56 (4,50 a 4,63) m/s | ídem |
+| RMSE de u10, persistencia y climatología | 1 d: 3,31; 5 d: 4,60; 10 d: 4,79; climatología 3,41 m/s | ídem |
+| ACC del control en z500 | 1 d: 0,99; 3 d: 0,93; 5 d: 0,77 (0,76 a 0,78); 10 d: 0,30 (0,28 a 0,33) | ídem |
+| Horizonte útil (ACC sobre 0,6), control y media | z500: 6,5 (6,4 a 6,7) y 8,3 (8,0 a 8,6) días; t850: 5,9 y 7,4; t2m: 5,8 y 7,3; u10: 5,1 y 6,3 | ídem, `horizon_days`; figura `horizonte.png` |
+| Mejora de RMSE de la media frente al control | z500: 7,7% a 1 d, 21% (20 a 22) a 5 d, 31% (30 a 31) a 10 d; t2m: 2,0%, 16% (15 a 16) y 26% (25 a 27); u10: 4,6%, 21% (21 a 22) y 30% (29 a 30) | ídem, `mean_gain_pct` |
+| Dispersión sobre RMSE de la media, z500 | 6 h: 1,62 (1,61 a 1,64); 1 d: 0,88; 3 d: 0,75 (0,74 a 0,76); 5 d: 0,81 (0,80 a 0,82); 10 d: 0,97 (0,96 a 0,99) | ídem, `spread_skill` |
+| Dispersión sobre RMSE de la media, t2m | 6 h: 1,61 (1,60 a 1,63); 1 d: 1,02 (1,01 a 1,03); 3 d: 0,74; 5 d: 0,75 (0,74 a 0,76); 10 d: 0,92 (0,90 a 0,93) | ídem |
+| Área ROC de `t2m > p90`, global | 1 d: 0,94; 5 d: 0,85; 10 d: 0,74 | `runs/evaluacion/eventos.csv` |
+| Área ROC de `t2m > p90`, Sudamérica | 1 d: 0,92; 5 d: 0,81; 10 d: 0,71 | ídem |
+| Brier skill score de `t2m > p90`, global y Sudamérica | 1 d: 0,54 y 0,40; 5 d: 0,28 y 0,16; 10 d: 0,12 y 0,021 | ídem |
+| Frecuencia observada de `t2m > p90` en 2020, global y Sudamérica | 0,18 y 0,15 | ídem, columna `base_rate` a 1 día |
+| CRPS de z500 a 5 días por estrategia, frente a `ci` | `ruido`: 13% mejor (12 a 14); `mc_dropout`: 10% (9,5 a 11); `ci+ruido`: 17% (16 a 18) | `runs/comparacion/comparacion.json`, intervalo pareado, 30 miembros, una inicialización cada 3 días |
+| Dispersión sobre RMSE a 5 días por estrategia, z500 | `ci`: 0,59; `ruido`: 0,68; `mc_dropout`: 0,69; `ci+ruido`: 0,81 | ídem |
 
-**Sobre estos números.** Salen de la primera evaluación, que promediaba el RMSE de cada inicialización (la convención de WeatherBench 1), usaba un ACC centrado y una climatología sin interpolar, y no guardaba los valores por inicialización. Por eso todavía no tienen intervalo. El código actual agrega como WeatherBench 2, evalúa 10 días y calcula los intervalos. `medir_todo.bat` regenera todo y deja además el RMSE con la convención vieja en `det_rmse_por_inicio` y `mean_rmse_por_inicio`, para seguir comparando con WeatherBench 1. Con la raíz después de promediar, los RMSE van a dar algo más altos. El último paso, `resumen_resultados.py`, deja en `runs/resumen/resumen.md` las tablas y viñetas del README y del README.en y las filas de esta tabla ya armadas con sus intervalos, cada una con el archivo del que sale.
+**Cómo se eligió `ic_scale`.** `calibrate_ensemble.py` corre 2019 (120 inicializaciones, 5 días, 30 miembros) con 0,1, 0,2, 0,3 y 0,5, y se queda con la que maximiza la mejora media de CRPS frente a 0,5, promediada sobre z500, t850, t2m y u10 y sobre todos los plazos de 6 h a 5 días. Ganó 0,3 con una mejora media de apenas 0,55%: gana mucho en las primeras horas (hasta 22% en t2m a 6 h) y pierde alrededor de 3% entre 3 y 5 días en z500, t850 y u10. Por variable, solo t2m prefiere 0,3 con claridad (+3,3%); z500 y u10 prefieren 0,5 (−0,7% y −0,8% con 0,3). Como el promedio pesa igual cada paso de 6 horas, el criterio favorece los plazos cortos. Un criterio que pese más los plazos largos probablemente elegiría 0,5, que en 2019 dejaba la dispersión sobre RMSE en 0,97 a 5 días. Cambiar el criterio es una decisión a tomar mirando solo 2019, nunca 2020.
+
+**Qué cambió respecto de los números de noviembre.** Aquellos promediaban el RMSE de cada inicialización (convención de WeatherBench 1), usaban un ACC centrado, una climatología sin interpolar, `ic_scale` 0,5 elegido a mano, 181 inicializaciones y 5 días, y no tenían intervalos. El cambio de convención por sí solo sube el RMSE de z500 de la media a 5 días de 443 a 446 con los mismos pronósticos. El resto de la diferencia con el 433 de noviembre (443 contra 433 con la misma convención) viene, casi seguro, de `ic_scale` 0,3: con menos perturbación inicial la media del ensamble suaviza un poco menos. No se separó del cambio de 181 a 178 inicializaciones. `resumen_resultados.py` deja en `runs/resumen/resumen.md` estas tablas y las del README armadas con sus intervalos.
 
 ### Contra WeatherBench 1, a la misma resolución
 
-Los valores publicados son de [Rasp y Thuerey (2021)](https://arxiv.org/abs/2008.08626), tabla 1: RMSE ponderado por latitud y promediado sobre pronósticos, a 5,625°, sobre 2017-2018. Los de este proyecto son sobre 2020, así que la comparación es orientativa.
+Los valores publicados son de [Rasp y Thuerey (2021)](https://arxiv.org/abs/2008.08626), tabla 1: RMSE ponderado por latitud y promediado sobre pronósticos, a 5,625°, sobre 2017-2018. Los de este proyecto son sobre 2020, así que la comparación es orientativa. El control y la media van con la misma convención (`det_rmse_por_inicio` y `mean_rmse_por_inicio`); la persistencia y la climatología propias van con la raíz después de promediar, que para ellas cambia menos del 1%.
 
 | Modelo | z500 a 3 días | z500 a 5 días | t2m a 5 días |
 |---|---|---|---|
 | Persistencia, publicada | 936 | 1033 | 3,27 |
-| Persistencia, este proyecto | 924 | 1021 | 2,87 |
+| Persistencia, este proyecto | 929 | 1026 | 2,89 |
 | Climatología semanal, publicada | 816 | 816 | 3,19 |
-| Climatología por mes y hora, este proyecto | 810 | 810 | 2,51 |
+| Climatología por mes y hora, este proyecto | 802 | 803 | 2,38 |
 | IFS T42 | 489 | 743 | 3,69 |
-| **Control, este proyecto** | **299** | **562** | **1,88** |
+| **Control, este proyecto** | **299** | **562** | **1,87** |
 | ResNet continuo preentrenado con CMIP | 284 | 499 | 1,92 |
 | IFS T63 | 268 | 463 | 2,44 |
-| **Media del ensamble, este proyecto** | **251** | **433** | **1,55** |
+| **Media del ensamble, este proyecto** | **255** | **443** | **1,58** |
 | IFS operativo | 154 | 334 | 1,77 |
 
 Que la persistencia y la climatología propias coincidan con las publicadas a menos del 2% en z500 indica que la métrica está bien implementada. La media de un ensamble no es comparable uno a uno con un pronóstico determinístico, porque promediar suaviza los campos y eso baja el RMSE.
+
+### Caso de estudio: Buenos Aires, 17 de junio de 2020
+
+`caso_ola_de_calor.py` busca la mayor anomalía de t2m de 2020 en el punto de grilla de Buenos Aires (−34,6°, −58,4°): 2020-06-17 12 UTC, 17,2 °C, 8,2 °C sobre la climatología de mes y hora. El umbral es el p90 de ese mes y hora (13,9 °C). Corre 50 miembros desde 1 a 7 días antes con la misma `ic_scale`.
+
+| Días antes | P(t2m > p90) | Media | p10 a p90 del ensamble | Control |
+|---|---|---|---|---|
+| 7 | 0,24 | 12,3 | 9,8 a 14,6 | 14,6 |
+| 5 | 0,82 | 14,7 | 13,1 a 15,8 | 15,1 |
+| 3 | 1,00 | 15,6 | 14,8 a 16,1 | 16,1 |
+| 1 | 1,00 | 15,7 | 15,2 a 16,4 | 15,8 |
+
+La probabilidad del evento sube a tiempo, pero la amplitud queda corta: el valor observado está por encima del p90 del ensamble en todos los plazos. Es un caso elegido por ser el máximo, así que ilustra y no mide. Resultados en `runs/caso/caso.json`.
 
 ## Reproducirlo
 
