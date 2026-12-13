@@ -18,7 +18,7 @@ flowchart LR
 - **Datos.** ERA5 regrillado por WeatherBench 2 a 64×32 (5,625°), cada 6 horas. Son 18 canales: `t2m`, `u10`, `v10`, `msl`; `z`, `t`, `u`, `v` en 250, 500 y 850 hPa; `q` en 500 y 850 hPa. Entrenamiento 1990-2017, validación 2018-2019, prueba 2020.
 - **Entrada de la red: 33 canales.** Los 18 del estado normalizados, 6 estáticos (máscara tierra-mar, geopotencial de superficie y seno y coseno de latitud y longitud), 5 forzantes (insolación en el tope de la atmósfera y seno y coseno del día del año y de la hora) y 4 de ruido.
 - **AFNO.** Parches de 2×2 que dan 512 tokens de dimensión 256, y 8 bloques. Cada bloque hace LayerNorm, mezcla espectral y MLP. La mezcla espectral aplica una FFT 2D, un MLP complejo de dos capas compartido entre frecuencias y diagonal en 8 bloques de canales, un softshrink y la FFT inversa: es una convolución global con costo casi lineal en la cantidad de tokens. Son 4,7 millones de parámetros. La mezcla espectral corre siempre en float32 aunque el resto use bfloat16.
-- **SFNO, la misma red sobre la esfera** (`configs/sfno.yaml`, implementada y probada, todavía sin entrenar con datos reales). Cambia solo la mezcla global de cada bloque: el resto de la red, los parches, la cabeza y el entrenamiento son los de la AFNO, así que una comparación entre las dos aísla ese cambio. La FFT 2D trata a la latitud como si fuera periódica y pega el polo norte con el polo sur. La SFNO usa en cambio la transformada en armónicos esféricos, escrita en PyTorch sin dependencias nuevas: FFT en longitud y, para cada orden $m$, una proyección sobre los polinomios de Legendre asociados normalizados $\bar P_\ell^m$ evaluados en las 16 latitudes de los tokens:
+- **SFNO, la misma red sobre la esfera** (`configs/sfno.yaml`, entrenada con los mismos datos y etapas que la AFNO; los resultados están en [AFNO contra SFNO](#afno-contra-sfno)). Cambia solo la mezcla global de cada bloque: el resto de la red, los parches, la cabeza y el entrenamiento son los de la AFNO, así que una comparación entre las dos aísla ese cambio. La FFT 2D trata a la latitud como si fuera periódica y pega el polo norte con el polo sur. La SFNO usa en cambio la transformada en armónicos esféricos, escrita en PyTorch sin dependencias nuevas: FFT en longitud y, para cada orden $m$, una proyección sobre los polinomios de Legendre asociados normalizados $\bar P_\ell^m$ evaluados en las 16 latitudes de los tokens:
 
 $$
 \hat u_\ell^m = \sum_{j} A^m_{\ell j}\, \tilde u^m(\phi_j),
@@ -166,6 +166,24 @@ Que la persistencia y la climatología propias coincidan con las publicadas a me
 
 La probabilidad del evento sube a tiempo, pero la amplitud queda corta: el valor observado está por encima del p90 del ensamble en todos los plazos. Es un caso elegido por ser el máximo, así que ilustra y no mide. Resultados en `runs/caso/caso.json`.
 
+### AFNO contra SFNO
+
+Misma red, mismos datos, mismas cuatro etapas y mismas épocas; solo cambia la mezcla global de cada bloque. La `ic_scale` de cada una se eligió con 2019 por separado (AFNO 0,3, SFNO 0,5). Mejora pareada de la SFNO frente a la AFNO sobre las mismas 178 inicializaciones de 2020 (negativo es peor), con intervalo bootstrap por bloques:
+
+| Variable | 1 día | 3 días | 5 días | 10 días |
+|---|---|---|---|---|
+| RMSE de la media, z500 | −43% (−44 a −41) | −34% (−36 a −32) | −21% (−23 a −19) | −7,1% (−8,5 a −5,6) |
+| RMSE de la media, t850 | −22% (−22 a −21) | −25% (−26 a −24) | −15% (−16 a −14) | −5,7% (−6,8 a −4,5) |
+| RMSE de la media, t2m | −12% (−13 a −12) | −19% (−20 a −18) | −14% (−15 a −12) | −6,8% (−8,2 a −5,3) |
+| RMSE de la media, u10 | −31% (−32 a −30) | −24% (−26 a −23) | −13% (−15 a −12) | −4,4% (−5,2 a −3,6) |
+| RMSE de la media en los polos, z500 | −47% (−49 a −45) | −34% (−37 a −30) | −20% (−23 a −17) | −7,2% (−9,2 a −5,0) |
+
+En números: RMSE de z500 de la media 118 contra 83 a 1 día, 540 contra 446 a 5 días y 751 contra 701 a 10 días.
+
+<p align="center"><img src="docs/img/afno_sfno_latitudes.png" alt="Error de la media del ensamble según la latitud para la AFNO y la SFNO, en z500 y t2m, a 1, 5 y 10 días" width="900"></p>
+
+La SFNO es peor en todas las variables, plazos y latitudes, y la diferencia se achica con el plazo porque a 10 días las dos se acercan a la climatología. La hipótesis de que la AFNO pierde en los polos por la FFT periódica no se confirmó: en los casquetes la SFNO es todavía peor. Lo que no está probado es por qué. Candidatos sin verificar: la transformada esférica trabaja sobre los 16 × 32 tokens después de los parches de 2 × 2, una grilla muy chica para los armónicos; la tasa de aprendizaje y las épocas son las de la AFNO, sin ajustar para la SFNO; y una sola semilla de cada una. Resultados en `runs/arquitecturas/`.
+
 ## Reproducirlo
 
 ```bash
@@ -235,12 +253,12 @@ python scripts/train.py --config configs/sintetico_cpu.yaml
 | Comparar evaluaciones de varios modelos | `scripts/comparar_modelos.py` | segundos |
 | Juntar los números y armar los bloques para pegar | `scripts/resumen_resultados.py` | segundos |
 | Todo, desde la descarga, en Windows | `entrenar_todo.bat` | una noche |
-| Solo las mediciones y el visor, en Windows | `medir_todo.bat` | ~2 h |
+| Solo las mediciones y el visor, en Windows | `medir_todo.bat` | ~35 min |
 | Dos semillas más, evaluadas en 2020, en Windows | `entrenar_semillas.bat` | ~2 noches |
-| Entrenar la SFNO, calibrarla, evaluarla y compararla con la AFNO, en Windows | `entrenar_sfno.bat` | ~9 h |
+| Entrenar la SFNO, calibrarla, evaluarla y compararla con la AFNO, en Windows | `entrenar_sfno.bat` | ~4 h (3,4 de entrenamiento) |
 | Que la PC no se suspenda mientras corre | `mantener_despierta.bat` | lo lanzan los demás |
 
-Los tiempos de evaluación a 10 días, comparación, calibración, semillas y SFNO son estimaciones a partir de la evaluación a 5 días, que tardó 30 minutos. El entrenamiento retoma solo desde `runs/afno/state.pt` si se corta, y con `--until-stage N` frena al terminar una etapa. Los `.bat` saltean los pasos que ya terminaron.
+Los tiempos de `medir_todo.bat` y `entrenar_sfno.bat` son los medidos en diciembre de 2026; el de las semillas es una estimación. El entrenamiento retoma solo desde `runs/afno/state.pt` si se corta, y con `--until-stage N` frena al terminar una etapa. Los `.bat` saltean los pasos que ya terminaron.
 
 ## Qué hay en el repo
 
@@ -278,7 +296,7 @@ tests/                    112 pruebas con pytest, también en CI sobre Ubuntu y 
 - **Una sola semilla de entrenamiento.** No se sabe cuánto varían las métricas entre corridas. `entrenar_semillas.bat` entrena y evalúa dos más.
 - **Sobredispersión en el primer día.** La perturbación inicial es igual para todos los canales, en unidades de la tendencia de 6 horas, y no respeta balances entre variables. `calibrate_ensemble.py` mide cuánto conviene achicarla.
 - **Climatología y umbrales por mes y hora**, con 28 años. WeatherBench 2 usa día del año y hora con suavizado, sobre 1990-2019.
-- **FFT plana sobre una grilla de latitud y longitud.** Los polos quedan tratados como un borde periódico más. La SFNO de `configs/sfno.yaml` lo evita, pero todavía no se entrenó con datos reales: no hay números de ella.
+- **FFT plana sobre una grilla de latitud y longitud.** Los polos quedan tratados como un borde periódico más. La SFNO de `configs/sfno.yaml` lo evita, pero entrenada igual que la AFNO quedó peor en todos lados, también en los polos (ver [AFNO contra SFNO](#afno-contra-sfno)).
 - **Sin precipitación** y con evaluación contra ERA5, que es un reanálisis.
 - **Sin pesos publicados.** Reproducir el visor exige entrenar.
 
