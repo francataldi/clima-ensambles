@@ -10,7 +10,9 @@ start "Manteniendo la PC despierta" /min cmd /c mantener_despierta.bat --hasta r
 title 1/11 Bajando ERA5 de WeatherBench 2
 "%PY%" scripts\download_era5.py --out data\era5_64x32 --start 1990 --end 2022 || (pause & exit /b 1)
 title 2/11 Calculando estadisticas y climatologia
-if not exist data\era5_64x32\stats.json "%PY%" scripts\compute_stats.py --data data\era5_64x32 --start 1990-01-01 --end 2017-12-31T18
+if not exist data\era5_64x32\climatology.npy (
+  "%PY%" scripts\compute_stats.py --data data\era5_64x32 --start 1990-01-01 --end 2017-12-31T18 || (pause & exit /b 1)
+)
 title 3/11 Entrenando la red
 "%PY%" scripts\train.py --config configs\principal.yaml || (pause & exit /b 1)
 title 4/11 Calibrando la perturbacion inicial con 2019

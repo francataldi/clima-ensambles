@@ -22,9 +22,20 @@ def init_indices(store: Era5Store, start: str, end: str, steps: int, every: int)
 
 
 PER_INIT = ("det_mse", "mean_mse", "persist_mse", "clim_mse", "variance", "crps", "det_acc", "mean_acc", "persist_acc")
+PER_INIT_BANDS = ("det_mse_bandas", "mean_mse_bandas")
+BANDS = {"polos": (60.0, 90.0), "latitudes_medias": (20.0, 60.0), "tropicos": (0.0, 20.0)}
 ROOTS = {"det_rmse": "det_mse", "mean_rmse": "mean_mse", "persist_rmse": "persist_mse", "clim_rmse": "clim_mse", "spread": "variance"}
 MEANS = ("crps", "det_acc", "mean_acc", "persist_acc")
 ACC_THRESHOLD = 0.6
+
+
+def band_weights(lat: np.ndarray) -> np.ndarray:
+    lat = np.asarray(lat, dtype=np.float64)
+    a = np.abs(lat)
+    w = np.cos(np.deg2rad(lat))
+    cols = [np.where((a >= lo) & ((a < hi) | (hi >= 90.0)), w, 0.0) for lo, hi in BANDS.values()]
+    m = np.stack(cols, axis=1)
+    return m / np.maximum(m.sum(axis=0, keepdims=True), 1e-12)
 
 
 def evaluate(
@@ -43,6 +54,7 @@ def evaluate(
     regions: list[Region] | None = None,
     event_metrics: bool = True,
     bootstrap: int = 1000,
+    latitudes: bool = True,
 ) -> dict:
     inits = init_indices(store, start, end, steps, every)
     if max_inits:
@@ -50,6 +62,11 @@ def evaluate(
     w = store.latitude_weights()
     C = len(store.names)
     per_init = {k: np.zeros((len(inits), steps + 1, C)) for k in PER_INIT}
+    H = len(store.lat)
+    bands = band_weights(store.lat)
+    if latitudes:
+        per_init.update({k: np.zeros((len(inits), steps + 1, C, len(BANDS))) for k in PER_INIT_BANDS})
+    zonal = {k: np.zeros((steps + 1, C, H)) for k in ("det_mse", "mean_mse", "variance")}
     ranks = np.zeros((steps + 1, C, ens.members + 1))
     scores = EventScores(store, ens.members, steps, events, regions, verbose=verbose) if event_metrics else None
     z = store.names.index("z500") if "z500" in store.names else 0
@@ -75,6 +92,15 @@ def evaluate(
         per_init["mean_acc"][n] = acc(mean, truth, clim, w)
         per_init["persist_acc"][n] = acc(persist, truth, clim, w)
         ranks += rank_counts(phys, truth)
+        if latitudes:
+            rows_det = ((det - truth) ** 2).mean(axis=-1)
+            rows_mean = ((mean - truth) ** 2).mean(axis=-1)
+            zonal["det_mse"] += rows_det
+            zonal["mean_mse"] += rows_mean
+            if phys.shape[0] > 1:
+                zonal["variance"] += phys.var(axis=0, ddof=1).mean(axis=-1) * (phys.shape[0] + 1) / phys.shape[0]
+            per_init["det_mse_bandas"][n] = rows_det @ bands
+            per_init["mean_mse_bandas"][n] = rows_mean @ bands
         if scores is not None:
             scores.update(t, phys, truth)
         if verbose and (n % 10 == 0 or n == len(inits) - 1):
@@ -95,6 +121,11 @@ def evaluate(
         "rank_histogram": (ranks / np.maximum(ranks.sum(-1, keepdims=True), 1)).round(5).tolist(),
     }
     result.update({k: significant(v).tolist() for k, v in aggregate(per_init).items()})
+    if latitudes and len(inits):
+        result["bands"] = {name: list(limits) for name, limits in BANDS.items()}
+        for key in PER_INIT_BANDS:
+            result[key.replace("_mse", "_rmse")] = significant(np.sqrt(per_init[key].mean(axis=0))).tolist()
+        result["por_latitud"] = {"lat": np.asarray(store.lat, dtype=np.float64), **{k.replace("_mse", "_rmse").replace("variance", "spread"): np.sqrt(v / len(inits)) for k, v in zonal.items()}}
     result["horizon_days"] = horizons(result, lead_hours)
     if bootstrap and len(inits) > 1:
         result["bootstrap"] = {"reps": int(bootstrap), "block": int(block), "level": 0.95}
@@ -200,6 +231,9 @@ def save_report(result: dict, out_dir: str | Path) -> Path:
     per_init = result.pop("per_init", None)
     if per_init is not None:
         np.savez_compressed(out / "por_inicio.npz", **per_init)
+    zonal = result.pop("por_latitud", None)
+    if zonal is not None:
+        np.savez_compressed(out / "por_latitud.npz", **zonal)
     write_json(out / "metrics.json", result)
     lines = ["variable,lead_h,det_rmse,mean_rmse,persist_rmse,clim_rmse,crps,spread,spread_skill,det_acc,mean_acc"]
     for c, name in enumerate(result["channels"]):

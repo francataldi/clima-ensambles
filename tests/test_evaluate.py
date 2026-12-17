@@ -9,7 +9,7 @@ import torch
 
 from clima.compare import comparison_rows, sweep_ic_scale
 from clima.ensemble import EnsembleConfig
-from clima.evaluate import ACC_THRESHOLD, PER_INIT, aggregate, evaluate, save_report
+from clima.evaluate import ACC_THRESHOLD, BANDS, PER_INIT, PER_INIT_BANDS, aggregate, band_weights, evaluate, save_report
 from clima.forecast import buenos_aires_report, forecast
 from clima.metrics import bootstrap_means, bootstrap_weights, percentile_interval, significant, skill_horizon
 from clima.models.afno import AFNOConfig
@@ -104,6 +104,18 @@ def test_evaluate_keeps_per_init_and_aggregates_like_weatherbench_2(store, resul
     assert np.allclose(again["crps"], result["crps"], atol=1e-4)
 
 
+def test_bands_split_the_globe_by_area(store, result):
+    bands = band_weights(store.lat)
+    assert np.allclose(bands.sum(axis=0), 1.0)
+    assert np.all((bands > 0).sum(axis=1) == 1)
+    w = np.cos(np.deg2rad(store.lat))
+    area = np.array([w[bands[:, b] > 0].sum() for b in range(len(BANDS))]) / w.sum()
+    per_init = result["per_init"]
+    assert np.allclose(per_init["mean_mse_bandas"] @ area, per_init["mean_mse"], rtol=1e-4, atol=1e-8)
+    polar = np.abs(store.lat) >= 60
+    assert np.all(bands[polar, 0] > 0) and np.all(bands[~polar, 0] == 0)
+
+
 def test_intervals_bracket_the_estimate(store, result):
     assert result["bootstrap"] == {"reps": 200, "block": 1, "level": 0.95}
     for key in ("det_rmse", "mean_rmse", "crps", "spread_skill", "det_acc", "mean_acc", "mean_gain_pct"):
@@ -127,8 +139,12 @@ def test_report_files_and_figures(store, result, tmp_path):
     assert "per_init" not in saved and "intervals" in saved and "horizon_days" in saved
     assert "per_init" in result
     with np.load(out / "por_inicio.npz") as z:
-        assert set(PER_INIT) | {"times"} == set(z.files)
+        assert set(PER_INIT) | set(PER_INIT_BANDS) | {"times"} == set(z.files)
         assert np.allclose(z["crps"], result["per_init"]["crps"])
+    assert "por_latitud" not in saved and np.asarray(saved["mean_rmse_bandas"]).shape == (5, len(store.names), len(BANDS))
+    with np.load(out / "por_latitud.npz") as z:
+        assert z["mean_rmse"].shape == (5, len(store.names), len(store.lat)) and np.allclose(z["lat"], store.lat)
+        assert np.all(z["spread"][1:] > 0)
     assert plot_skill(saved, out).stat().st_size > 10_000
     assert plot_acc(saved, out).name == "horizonte.png"
     assert (out / "horizonte.png").stat().st_size > 10_000
@@ -160,7 +176,7 @@ def test_scripts_evaluate_and_calibrate_end_to_end(store, tmp_path):
     cmd = [sys.executable, str(ROOT / "scripts" / "evaluate.py"), *common, "--steps", "4", "--every", "8", "--members", "4", "--batch", "4", "--bootstrap", "50", "--no-events", "--out", str(out)]
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
     assert proc.returncode == 0, proc.stderr
-    for name in ("metrics.json", "metrics.csv", "por_inicio.npz", "skill.png", "horizonte.png", "scorecard.csv"):
+    for name in ("metrics.json", "metrics.csv", "por_inicio.npz", "por_latitud.npz", "skill.png", "horizonte.png", "scorecard.csv"):
         assert (out / name).exists(), name
     out = tmp_path / "calibracion"
     sizes = ["--scales", "0.2", "0.5", "--steps", "2", "--every", "8", "--members", "4", "--batch", "4"]

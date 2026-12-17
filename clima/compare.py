@@ -43,7 +43,7 @@ def compare_strategies(
         cfg = strategy_config(name, base)
         if verbose:
             print(f"estrategia {name} ({STRATEGY_LABELS[name]}): ic_scale={cfg.ic_scale} ruido={cfg.model_noise} dropout={cfg.mc_dropout}", flush=True)
-        results[name] = evaluate(models, store, start, end, steps, every, cfg, max_inits, device, seed, verbose, event_metrics=False)
+        results[name] = evaluate(models, store, start, end, steps, every, cfg, max_inits, device, seed, verbose, event_metrics=False, latitudes=False)
     paired_skill(results, REFERENCE, seed)
     return {"strategies": results, "skipped": skipped, "labels": {k: STRATEGY_LABELS[k] for k in results}, "reference": REFERENCE}
 
@@ -69,7 +69,7 @@ def sweep_ic_scale(
         labels[name] = f"perturbación inicial × {scale:g}"
         if verbose:
             print(f"escala de condiciones iniciales {scale:g}", flush=True)
-        results[name] = evaluate(models, store, start, end, steps, every, replace(base, ic_scale=float(scale)), max_inits, device, seed, verbose, event_metrics=False)
+        results[name] = evaluate(models, store, start, end, steps, every, replace(base, ic_scale=float(scale)), max_inits, device, seed, verbose, event_metrics=False, latitudes=False)
     reference = f"ci={base.ic_scale:g}" if f"ci={base.ic_scale:g}" in results else next(iter(results), None)
     paired_skill(results, reference, seed)
     sweep = {"strategies": results, "skipped": {}, "labels": labels, "reference": reference, "scales": {f"ci={s:g}": float(s) for s in scales}}

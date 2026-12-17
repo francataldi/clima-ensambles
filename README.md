@@ -122,7 +122,7 @@ Hay cuatro maneras de fabricar futuros distintos. Se compararon con las mismas f
 
 **Por qué importa:** un promedio no sirve para decidir si hay que prepararse para una ola de calor. Una probabilidad sí.
 
-**Un dato que apareció de rebote.** El umbral se calculó con los años 1990 a 2017. En 2020, ese calor que tendría que pasar 10 de cada 100 veces pasó **18 de cada 100** en todo el planeta y 15 de cada 100 en Sudamérica. Es lo que se espera en un clima que se calienta: lo raro de hace treinta años ya no es tan raro.
+**Un dato que apareció de rebote.** El umbral se calculó con los años 1990 a 2017. En 2020, ese calor que tendría que pasar 10 de cada 100 veces pasó **18 de cada 100** en todo el planeta y 15 de cada 100 en Sudamérica. Encaja con un clima que se calienta, aunque un solo año no alcanza para afirmarlo: lo raro de hace treinta años ya no es tan raro.
 
 ### 6. Queda cerca de lo publicado a esta resolución
 
@@ -179,7 +179,7 @@ El mapa que usa la red es grueso: cada punto cubre unos 600 km. A esa misma reso
 | **Persistencia** | La apuesta "mañana igual que hoy". | Primera vara a superar. |
 | **Climatología** | La apuesta "lo normal para esta fecha". | Segunda vara a superar. |
 | **ERA5** | La mejor reconstrucción del clima real, hora por hora. | De ahí aprende la red y contra eso se la mide. |
-| **Ondas de la atmósfera (z500)** | La altura a la que la presión baja a la mitad, a unos 5,5 km. Sus ondas marcan por dónde van los frentes y las tormentas. | Es la variable clásica para comparar pronósticos. |
+| **Ondas de la atmósfera (z500)** | La altura a la que la presión baja a la mitad, a unos 5,5 km. Sus ondas marcan por dónde van los frentes y las tormentas. | Es la variable clásica para comparar pronósticos. Se mide en m²/s²: dividido por 9,8 da metros, así que un error de 83 son unos 8,5 metros de altura. |
 | **RMSE** | El error típico, en las unidades de lo que se mide. | Los números de las tablas. |
 | **CRPS** | Un error para pronósticos con probabilidades: premia acertar y saber cuánto dudar. | Para comparar formas de armar los futuros. |
 | **Percentil 90** | El valor que se supera solo 1 de cada 10 veces. | Define "calor fuera de lo común". |
@@ -191,6 +191,7 @@ El mapa que usa la red es grueso: cada punto cubre unos 600 km. A esa misma reso
 - No pronostica lluvia.
 - Se mide contra ERA5, que es una reconstrucción y no la lectura directa de un termómetro.
 - Hay una sola red entrenada. Falta entrenar varias para saber cuánto cambian los números de una a otra.
+- La red mira el planeta como un mapa plano, con el polo norte pegado al polo sur. Ya está escrita una versión que lo trata como una esfera, pero todavía no se entrenó: no tiene números.
 
 ## Para quien programa
 

@@ -122,7 +122,7 @@ There are four ways of making different futures. They were compared on the same 
 
 **Why it matters:** an average is no use to decide whether to prepare for a heat wave. A probability is.
 
-**A side finding.** The threshold was computed from 1990 to 2017. In 2020, that heat which should happen 10 times in 100 happened **18 times in 100** over the whole planet and 15 in 100 over South America. That is what a warming climate looks like: what was rare thirty years ago is not so rare anymore.
+**A side finding.** The threshold was computed from 1990 to 2017. In 2020, that heat which should happen 10 times in 100 happened **18 times in 100** over the whole planet and 15 in 100 over South America. It fits a warming climate, although a single year is not enough to claim it: what was rare thirty years ago is not so rare anymore.
 
 ### 6. It lands close to published results at this resolution
 
@@ -179,7 +179,7 @@ The map the network uses is coarse: each point covers about 600 km. At that same
 | **Persistence** | The bet "tomorrow like today". | First baseline to beat. |
 | **Climatology** | The bet "the usual for this date". | Second baseline to beat. |
 | **ERA5** | The best reconstruction of the real weather, hour by hour. | What the network learns from and is measured against. |
-| **Atmospheric waves (z500)** | The height at which pressure halves, about 5.5 km up. Its waves show where fronts and storms are heading. | The classic variable to compare forecasts. |
+| **Atmospheric waves (z500)** | The height at which pressure halves, about 5.5 km up. Its waves show where fronts and storms are heading. | The classic variable to compare forecasts. It is measured in m²/s²: divided by 9.8 it gives metres, so an error of 83 is about 8.5 metres of height. |
 | **RMSE** | The typical error, in the units of what is measured. | The numbers in the tables. |
 | **CRPS** | An error score for probabilistic forecasts: rewards being right and knowing how unsure to be. | To compare ways of building the futures. |
 | **90th percentile** | The value exceeded only 1 time in 10. | Defines "unusual heat". |
@@ -191,6 +191,7 @@ The map the network uses is coarse: each point covers about 600 km. At that same
 - It does not forecast rain.
 - It is measured against ERA5, which is a reconstruction and not a direct thermometer reading.
 - There is a single trained network. Training several is needed to know how much the numbers change from one to another.
+- The network sees the planet as a flat map, with the North Pole stitched to the South Pole. A version that treats it as a sphere is already written but not trained yet: it has no numbers.
 
 ## For programmers
 
