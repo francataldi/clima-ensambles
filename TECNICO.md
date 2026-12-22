@@ -184,6 +184,32 @@ En números: RMSE de z500 de la media 118 contra 83 a 1 día, 540 contra 446 a 5
 
 La SFNO es peor en todas las variables, plazos y latitudes, y la diferencia se achica con el plazo porque a 10 días las dos se acercan a la climatología. La hipótesis de que la AFNO pierde en los polos por la FFT periódica no se confirmó: en los casquetes la SFNO es todavía peor. Lo que no está probado es por qué. Candidatos sin verificar: la transformada esférica trabaja sobre los 16 × 32 tokens después de los parches de 2 × 2, una grilla muy chica para los armónicos; la tasa de aprendizaje y las épocas son las de la AFNO, sin ajustar para la SFNO; y una sola semilla de cada una. Resultados en `runs/arquitecturas/`.
 
+### Tres entrenamientos de la misma red
+
+La AFNO se entrenó dos veces más con otras semillas (1 y 2), con la misma configuración y la misma `ic_scale`, y se evaluó sobre las mismas 178 inicializaciones de 2020. Diferencia entre la semilla con más y con menos RMSE de la media:
+
+| Variable | 1 día | 3 días | 5 días | 10 días |
+|---|---|---|---|---|
+| z500 | 0,9% | 0,4% | 0,5% | 0,9% |
+| t850 | 1,0% | 1,0% | 0,6% | 0,4% |
+| t2m | 1,9% | 1,5% | 1,4% | 1,1% |
+| u10 | 1,2% | 1,0% | 0,3% | 0,3% |
+
+En esos cuatro plazos, contando también el CRPS, la mayor diferencia es de 1,9%. Son tres semillas: alcanza para ver que los resultados no dependen de una corrida con suerte, no para estimar bien la variación.
+
+**Las tres redes juntas.** Repartir los 50 miembros entre las tres redes baja el error en todas las variables y plazos. Mejora pareada del RMSE de la media frente a la semilla 0, con intervalo bootstrap por bloques:
+
+| Variable | 1 día | 3 días | 5 días | 10 días |
+|---|---|---|---|---|
+| z500 | 6,5% (6,1 a 6,9) | 5,1% (4,5 a 5,7) | 3,9% (3,4 a 4,5) | 1,4% (0,7 a 2,0) |
+| t850 | 4,1% (3,9 a 4,3) | 4,9% (4,5 a 5,2) | 4,1% (3,6 a 4,5) | 1,3% (0,9 a 1,8) |
+| t2m | 5,3% (5,1 a 5,6) | 5,9% (5,5 a 6,3) | 5,3% (4,7 a 5,8) | 1,9% (1,1 a 2,5) |
+| u10 | 4,8% (4,6 a 5,0) | 4,4% (4,0 a 4,7) | 3,2% (2,8 a 3,7) | 1,0% (0,7 a 1,4) |
+
+También achica la falta de dispersión: en z500 a 5 días la relación entre dispersión y error pasa de 0,81 a 0,90. Los números del README siguen siendo los de una sola red (semilla 0). Resultados en `runs/semillas/`.
+
+<p align="center"><img src="docs/img/tres_semillas.png" alt="Error de la media, CRPS y relación entre dispersión y error según el plazo para las tres semillas y para las tres redes juntas: las tres semillas quedan casi superpuestas y las tres redes juntas tienen menos error" width="900"></p>
+
 ## Reproducirlo
 
 ```bash
@@ -254,11 +280,11 @@ python scripts/train.py --config configs/sintetico_cpu.yaml
 | Juntar los números y armar los bloques para pegar | `scripts/resumen_resultados.py` | segundos |
 | Todo, desde la descarga, en Windows | `entrenar_todo.bat` | una noche |
 | Solo las mediciones y el visor, en Windows | `medir_todo.bat` | ~35 min |
-| Dos semillas más, evaluadas en 2020, en Windows | `entrenar_semillas.bat` | ~2 noches |
+| Dos semillas más, evaluadas en 2020, en Windows | `entrenar_semillas.bat` | ~10 h 30 (9,6 de entrenamiento) |
 | Entrenar la SFNO, calibrarla, evaluarla y compararla con la AFNO, en Windows | `entrenar_sfno.bat` | ~4 h (3,4 de entrenamiento) |
 | Que la PC no se suspenda mientras corre | `mantener_despierta.bat` | lo lanzan los demás |
 
-Los tiempos de `medir_todo.bat` y `entrenar_sfno.bat` son los medidos en diciembre de 2026; el de las semillas es una estimación. El entrenamiento retoma solo desde `runs/afno/state.pt` si se corta, y con `--until-stage N` frena al terminar una etapa. Los `.bat` saltean los pasos que ya terminaron.
+Los tiempos de `medir_todo.bat`, `entrenar_sfno.bat` y `entrenar_semillas.bat` son los medidos en diciembre de 2026. El entrenamiento retoma solo desde `runs/afno/state.pt` si se corta, y con `--until-stage N` frena al terminar una etapa. Los `.bat` saltean los pasos que ya terminaron.
 
 ## Qué hay en el repo
 
@@ -293,7 +319,7 @@ tests/                    112 pruebas con pytest, también en CI sobre Ubuntu y 
 ## Limitaciones
 
 - **Resolución de 5,625°.** No es comparable con IFS, GraphCast o FourCastNet a 0,25°. El paso siguiente es 1,5° (240×121).
-- **Una sola semilla de entrenamiento.** No se sabe cuánto varían las métricas entre corridas. `entrenar_semillas.bat` entrena y evalúa dos más.
+- **Pocas semillas.** Con tres entrenamientos las métricas varían como mucho 1,9% (ver [Tres entrenamientos de la misma red](#tres-entrenamientos-de-la-misma-red)). La SFNO tiene una sola.
 - **Sobredispersión en el primer día.** La perturbación inicial es igual para todos los canales, en unidades de la tendencia de 6 horas, y no respeta balances entre variables. `calibrate_ensemble.py` mide cuánto conviene achicarla.
 - **Climatología y umbrales por mes y hora**, con 28 años. WeatherBench 2 usa día del año y hora con suavizado, sobre 1990-2019.
 - **FFT plana sobre una grilla de latitud y longitud.** Los polos quedan tratados como un borde periódico más. La SFNO de `configs/sfno.yaml` lo evita, pero entrenada igual que la AFNO quedó peor en todos lados, también en los polos (ver [AFNO contra SFNO](#afno-contra-sfno)).

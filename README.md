@@ -229,7 +229,7 @@ El día más fuera de lo común de 2020 en el punto del mapa de Buenos Aires fue
 - El mapa es grueso: sirve para ver frentes y olas de calor grandes, no la lluvia de un barrio.
 - No pronostica lluvia.
 - Se mide contra ERA5, que es una reconstrucción y no la lectura directa de un termómetro.
-- Hay una sola red entrenada. Falta entrenar varias para saber cuánto cambian los números de una a otra.
+- Los números de esta página son de una sola red. La entrenamos dos veces más y los errores cambian como mucho 1,9%. Usar las tres juntas baja el error a 5 días entre 3% y 5% según la variable ([detalle](TECNICO.md#tres-entrenamientos-de-la-misma-red)).
 - La red mira el planeta como un mapa plano, con el polo norte pegado al polo sur. Se entrenó una versión que lo trata como una esfera, con la misma receta, y salió peor en todos lados, también en los polos (un 21% más de error a 5 días en las ondas de la atmósfera). Falta saber si es la idea o la receta: no se le ajustó nada. Los números están en [TECNICO.md](TECNICO.md#afno-contra-sfno).
 
 ## Para quien programa

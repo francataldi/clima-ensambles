@@ -229,7 +229,7 @@ The most unusual moment of 2020 at the Buenos Aires point of the map was 17 June
 - The map is coarse: it captures fronts and large heat waves, not the rain over one neighbourhood.
 - It does not forecast rain.
 - It is measured against ERA5, which is a reconstruction and not a direct thermometer reading.
-- There is a single trained network. Training several is needed to know how much the numbers change from one to another.
+- The numbers on this page come from a single network. We trained it two more times and the errors change by at most 1.9%. Using all three together lowers the error at 5 days by 3% to 5% depending on the variable ([details, in Spanish](TECNICO.md#tres-entrenamientos-de-la-misma-red)).
 - The network sees the planet as a flat map, with the North Pole stitched to the South Pole. A version that treats it as a sphere was trained with the same recipe and came out worse everywhere, poles included (21% more error at 5 days for the atmospheric waves). Whether that is the idea or the recipe is still open: nothing was tuned for it. The numbers are in [TECNICO.md](TECNICO.md#afno-contra-sfno).
 
 ## For programmers
