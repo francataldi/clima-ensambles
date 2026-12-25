@@ -8,7 +8,7 @@
 ![python](https://img.shields.io/badge/python-3.11%20%7C%203.12-3776ab)
 ![pytorch](https://img.shields.io/badge/PyTorch-2.x-ee4c2c)
 ![datos](https://img.shields.io/badge/datos-ERA5%20%C2%B7%20WeatherBench%202-2a78d6)
-![error](https://img.shields.io/badge/a%205%20d%C3%ADas-23%25%20menos%20error%20con%2050%20futuros-1baf7a)
+![error](https://img.shields.io/badge/a%205%20d%C3%ADas-21%25%20menos%20error%20con%2050%20futuros-1baf7a)
 
 ### [▶ Probalo en el navegador](https://francataldi.github.io/clima-ensambles/)
 
@@ -25,13 +25,14 @@
 ## En 30 segundos
 
 - 🧠 Una red neuronal miró **28 años de clima real** de todo el planeta y aprendió cómo cambia la atmósfera cada 6 horas. Encadenando esos pasos, pronostica varios días.
-- 🥊 **Le gana por mucho a las dos apuestas fáciles.** A 1 día, en la altura de las ondas de la atmósfera, se equivoca **7 veces menos** que decir "mañana va a estar igual que hoy" (83 contra 577).
-- 🎲 En vez de un solo pronóstico, calcula **50 futuros posibles**. A 5 días, el promedio de los 50 se equivoca un **23% menos** que un pronóstico único.
-- 📏 **Sabe cuánto duda.** Entre los 3 y los 5 días, lo que se abren los 50 futuros es 0,95 veces lo que de verdad se equivoca: casi el ideal, que es 1. En el primer día todavía **duda de más**.
-- 🔥 **Avisa el calor fuera de lo común.** Si se toma un lugar donde hizo calor extremo y otro donde no, a 1 día el modelo le había dado más chances al correcto **93 de cada 100 veces**, y a 5 días, 84.
+- 🥊 **Le gana por mucho a las dos apuestas fáciles.** A 1 día, en la altura de las ondas de la atmósfera, se equivoca **7 veces menos** que decir "mañana va a estar igual que hoy" (83 contra 579).
+- 🎲 En vez de un solo pronóstico, calcula **50 futuros posibles**. A 5 días, el promedio de los 50 se equivoca un **21% menos** que un pronóstico único (entre 20% y 22%), y a 10 días un 31% menos.
+- ⏳ **Sirve más o menos 8 días.** El promedio de los 50 sigue siendo útil en las ondas de la atmósfera hasta los **8,3 días** (entre 8,0 y 8,6); un pronóstico único, hasta los 6,5.
+- 📏 **Sabe cuánto duda, pero no siempre justo.** En las primeras horas duda de más, y entre los 3 y los 5 días duda un poco de menos: los futuros se abren 0,75 a 0,8 veces lo que de verdad se equivoca (el ideal es 1).
+- 🔥 **Avisa el calor fuera de lo común.** Si se toma un lugar donde hizo calor extremo y otro donde no, a 1 día el modelo le había dado más chances al correcto **94 de cada 100 veces**, a 5 días 85 y a 10 días 74.
 - 💻 Todo se entrenó en **unas 6 horas**, sin supercomputadoras.
 
-> **Qué está medido y qué no.** Todos los números salen de 2020, un año que la red nunca vio, y llegan hasta los 5 días. El visor muestra 10 días: del día 6 al 10 todavía no hay medición publicada.
+> **Qué está medido.** Todos los números salen de 2020, un año que la red nunca vio: 178 pronósticos de 10 días, con 50 futuros cada uno. Entre paréntesis va el margen de cada número (intervalo del 95%, calculado remuestreando tramos de unos 10 días seguidos). Lo único que se eligió mirando datos, cuánto perturbar el arranque, se eligió con 2019.
 
 ## Si nunca oíste hablar de aprendizaje automático
 
@@ -53,7 +54,9 @@ Para pronosticar varios días, la red usa su propia respuesta como punto de part
 
 ## Qué descubrimos
 
-Las mediciones son 181 pronósticos de 5 días repartidos a lo largo de 2020, con 50 futuros cada uno. La tabla muestra el error típico de cada pronóstico: cuanto más bajo, mejor.
+Las mediciones son 178 pronósticos de 10 días repartidos a lo largo de 2020, uno cada dos días, con 50 futuros cada uno. La tabla muestra el error típico de cada pronóstico: cuanto más bajo, mejor. Entre paréntesis va el margen: el rango donde razonablemente caería el número si se midiera con otro año parecido.
+
+> **Por qué algunos números cambiaron un poco desde la versión anterior.** Son dos cosas, y ninguna es que el modelo empeoró. Primero, el error típico ahora se calcula como en WeatherBench 2: se promedian los errores al cuadrado de todo el año y recién al final se saca la raíz. Antes se sacaba la raíz pronóstico por pronóstico, y esa cuenta da un poco más bajo (443 en vez de 446 a 5 días, con los mismos pronósticos). Segundo, cuánto se perturba el arranque de los 50 futuros ahora se eligió con 2019 y bajó de 0,5 a 0,3, lo que cambia un poco al promedio de los 50.
 
 ### 1. Le gana a las dos apuestas fáciles
 
@@ -61,60 +64,79 @@ Las varas son **"igual que hoy"** (mañana va a estar como hoy) y **"lo normal"*
 
 | Qué se pronostica | Plazo | Promedio de los 50 futuros | Un solo pronóstico | "Igual que hoy" | "Lo normal" |
 |---|---|---|---|---|---|
-| Altura de las ondas de la atmósfera (m²/s²) | 1 día | **83** | 90 | 577 | 809 |
-| | 3 días | **251** | 299 | 924 | 810 |
-| | 5 días | **433** | 562 | 1021 | 810 |
-| Temperatura a 2 m (°C) | 1 día | **0,74** | 0,74 | 1,71 | 2,51 |
-| | 5 días | **1,55** | 1,88 | 2,87 | 2,51 |
-| Viento a 10 m (m/s) | 1 día | **0,82** | 0,85 | 3,30 | 3,42 |
-| | 5 días | **2,40** | 3,11 | 4,59 | 3,42 |
+| Altura de las ondas de la atmósfera (m²/s²) | 1 día | **83** (entre 82 y 84) | 90 (entre 89 y 91) | 579 | 803 |
+| | 3 días | **256** (entre 251 y 262) | 301 (entre 294 y 308) | 929 | 802 |
+| | 5 días | **446** (entre 434 y 456) | 566 (entre 551 y 580) | 1026 | 803 |
+| | 10 días | **701** (entre 684 y 719) | 1009 (entre 985 y 1035) | 1104 | 802 |
+| Temperatura a 2 m (°C) | 1 día | **0,73** (entre 0,71 y 0,74) | 0,74 (entre 0,73 y 0,75) | 1,71 | 2,38 |
+| | 5 días | **1,59** (entre 1,55 y 1,63) | 1,88 (entre 1,84 y 1,92) | 2,89 | 2,38 |
+| | 10 días | **2,16** (entre 2,09 y 2,22) | 2,91 (entre 2,83 y 3,00) | 3,17 | 2,39 |
+| Viento a 10 m (m/s) | 1 día | **0,81** (entre 0,81 y 0,82) | 0,85 (entre 0,85 y 0,86) | 3,31 | 3,41 |
+| | 5 días | **2,45** (entre 2,41 y 2,49) | 3,12 (entre 3,07 y 3,17) | 4,60 | 3,42 |
+| | 10 días | **3,21** (entre 3,17 y 3,26) | 4,56 (entre 4,50 y 4,63) | 4,79 | 3,42 |
 
 <p align="center"><img src="docs/img/skill.png" alt="Error por plazo del pronóstico único y del promedio del ensamble, contra persistencia y climatología, para cuatro variables" width="900"></p>
 
-**Por qué importa:** a 5 días el pronóstico todavía se equivoca bastante menos que "lo normal", o sea que sigue aportando información. Estos números todavía no tienen su margen de error: la próxima medición los trae (ver [TECNICO.md](TECNICO.md)).
+**Por qué importa:** a 5 días el pronóstico todavía se equivoca bastante menos que "lo normal", o sea que sigue aportando información. A 10 días el pronóstico único ya erra más que "lo normal" en las tres variables (1009 contra 802 en las ondas de la atmósfera); el promedio de los 50 todavía le gana en las tres (701 contra 802).
 
 ### 2. Cincuenta futuros valen más que uno
 
-El promedio de los 50 futuros borra los detalles que no se pueden predecir y se queda con lo que todos tienen en común. A 1 día casi no hay diferencia, porque los futuros todavía son parecidos. A 5 días, el promedio se equivoca un **23% menos** en las ondas de la atmósfera y un **18% menos** en temperatura.
+El promedio de los 50 futuros borra los detalles que no se pueden predecir y se queda con lo que todos tienen en común. A 1 día casi no hay diferencia, porque los futuros todavía son parecidos. A 5 días, el promedio se equivoca un **21% menos** en las ondas de la atmósfera (entre 20% y 22%) y un **16% menos** en temperatura (entre 15% y 16%). A 10 días, un 31% y un 26% menos.
 
 <p align="center"><img src="docs/img/scorecard.png" alt="Tabla de colores con la mejora del pronóstico frente a persistencia y climatología, y del promedio del ensamble frente al pronóstico único, por variable y plazo" width="560"></p>
 
-**Por qué importa:** la ventaja crece justo donde más hace falta, que es cuando el pronóstico se vuelve incierto.
+¿Hasta cuándo sirve? Una forma estándar de decirlo es contar los días en que el mapa pronosticado todavía se parece al real (correlación de las anomalías mayor a 0,6).
 
-### 3. Sabe cuánto duda, salvo al principio
+| Qué se pronostica | Un solo pronóstico | Promedio de los 50 |
+|---|---|---|
+| Ondas de la atmósfera | 6,5 días (entre 6,4 y 6,7) | **8,3 días** (entre 8,0 y 8,6) |
+| Temperatura a 1,5 km | 5,9 días (entre 5,8 y 6,0) | **7,4 días** (entre 7,2 y 7,6) |
+| Temperatura a 2 m | 5,8 días (entre 5,7 y 6,0) | **7,3 días** (entre 6,9 y 7,5) |
+| Viento a 10 m | 5,1 días (entre 5,0 y 5,2) | **6,3 días** (entre 6,1 y 6,4) |
+
+<p align="center"><img src="docs/img/horizonte.png" alt="Correlación de anomalías por plazo para persistencia, pronóstico único y promedio del ensamble, con el día en que cada uno baja de 0,6" width="900"></p>
+
+**Por qué importa:** la ventaja crece justo donde más hace falta, que es cuando el pronóstico se vuelve incierto. Promediar los 50 le suma casi dos días de pronóstico útil.
+
+### 3. Sabe cuánto duda, aunque no siempre justo
 
 Un buen conjunto de futuros se abre tanto como se equivoca. Si se abre menos, es un sobrador; si se abre más, un inseguro. La medida es el cociente entre las dos cosas, y el ideal es 1.
 
-| Plazo | Cuánto se abren los futuros ÷ cuánto se equivoca | Lectura |
-|---|---|---|
-| 1 día | cerca de 1,2 en las ondas de la atmósfera y de 1,5 en temperatura | duda de más |
-| 3 a 5 días | 0,95 | casi justo |
+| Plazo | Ondas de la atmósfera | Temperatura a 2 m | Lectura |
+|---|---|---|---|
+| 6 horas | 1,62 (entre 1,61 y 1,64) | 1,61 (entre 1,60 y 1,63) | duda de más |
+| 1 día | 0,88 (entre 0,87 y 0,88) | 1,02 (entre 1,01 y 1,03) | casi justo |
+| 3 días | 0,75 (entre 0,74 y 0,76) | 0,74 (entre 0,73 y 0,74) | duda de menos |
+| 5 días | 0,81 (entre 0,80 y 0,82) | 0,75 (entre 0,74 y 0,76) | duda de menos |
+| 10 días | 0,97 (entre 0,96 y 0,99) | 0,92 (entre 0,90 y 0,93) | casi justo |
 
-En las primeras 6 horas los futuros se abren más del doble de lo que hace falta. Una explicación probable es que la perturbación con la que arrancan es más grande que la duda real sobre el estado inicial, y con los días esa diferencia se diluye. Ya hay un experimento armado para ajustarla usando 2019, sin tocar el año de prueba.
+Cuánto perturbar el arranque se eligió con 2019, probando cuatro tamaños y quedándose con el que mejor puntaje daba en promedio entre cuatro variables y todos los plazos. Ganó un arranque más chico que el de antes (0,3 en vez de 0,5), porque mejora mucho las primeras horas (hasta un 22% en temperatura a 6 horas). El precio es que entre los 3 y los 5 días el puntaje queda un 3% peor y los futuros se abren menos de lo que hace falta. Ninguna perturbación del arranque arregla las dos puntas a la vez: en 2019, la de 0,5 quedaba justa a 5 días (0,97) pero dudaba de más el primer día (1,2).
+
+<p align="center"><img src="docs/img/calibracion.png" alt="Cuánto perturbar el arranque, medido con 2019: puntaje y cociente entre dispersión y error para cuatro tamaños de perturbación" width="900"></p>
 
 ### 4. La duda también se aprende
 
-Hay cuatro maneras de fabricar futuros distintos. Se compararon con las mismas fechas, usando una medida que premia acertar y también saber cuánto dudar (CRPS, más bajo es mejor).
+Hay cuatro maneras de fabricar futuros distintos. Se compararon con las mismas fechas de 2020, usando una medida que premia acertar y también saber cuánto dudar (CRPS, más bajo es mejor). El cociente es el de la sección anterior: el ideal es 1.
 
 | Cómo se generan los futuros | Resultado a 5 días |
 |---|---|
-| Arrancar desde puntos apenas distintos | la referencia |
-| Lo anterior **más** un ruido que la red aprendió a usar | **8% mejor** |
-| Solo el ruido aprendido | futuros demasiado parecidos entre sí (cociente de 0,6 a 0,7) |
-| Apagar partes de la red al azar | futuros demasiado parecidos entre sí (cociente de 0,6 a 0,7) |
+| Arrancar desde puntos apenas distintos | la referencia; cociente 0,59 |
+| Solo el ruido aprendido | **13% mejor** (entre 12% y 14%); cociente 0,68 |
+| Apagar partes de la red al azar | **10% mejor** (entre 9% y 11%); cociente 0,69 |
+| Arrancar desde puntos distintos **más** el ruido aprendido | **17% mejor** (entre 16% y 18%); cociente 0,81 |
 
 <p align="center"><img src="docs/img/estrategias.png" alt="Comparación de cuatro estrategias de ensamble por plazo: CRPS, mejora frente a solo condiciones iniciales y cociente entre dispersión y error" width="900"></p>
 
-**Por qué importa:** combinar las dos fuentes de duda, la del arranque y la del propio modelo, es mejor que cualquiera de las dos sola.
+**Por qué importa:** combinar las dos fuentes de duda, la del arranque y la del propio modelo, es mejor que cualquiera de las dos sola. Con el arranque más chico de ahora, arrancar desde puntos distintos ya no alcanza por sí solo: es la peor de las cuatro.
 
 ### 5. Avisa el calor fuera de lo común
 
 "Calor fuera de lo común" es una temperatura que en ese lugar, en esa época y a esa hora se supera solo 1 de cada 10 veces. El modelo da una probabilidad: cuántos de los 50 futuros la superan.
 
-| Dónde | A 1 día | A 5 días |
-|---|---|---|
-| Todo el planeta | 93 de cada 100 | 84 de cada 100 |
-| Sudamérica | 91 de cada 100 | 82 de cada 100 |
+| Dónde | A 1 día | A 5 días | A 10 días |
+|---|---|---|---|
+| Todo el planeta | 94 de cada 100 | 85 de cada 100 | 74 de cada 100 |
+| Sudamérica | 92 de cada 100 | 81 de cada 100 | 71 de cada 100 |
 
 <sub>Cuántas veces, al comparar un caso con calor extremo y uno sin, el modelo le había dado más probabilidad al correcto. Tirar una moneda da 50.</sub>
 
@@ -126,7 +148,7 @@ Hay cuatro maneras de fabricar futuros distintos. Se compararon con las mismas f
 
 ### 6. Queda cerca de lo publicado a esta resolución
 
-El mapa que usa la red es grueso: cada punto cubre unos 600 km. A esa misma resolución hay resultados publicados en el benchmark WeatherBench, medidos con la misma cuenta pero sobre 2017 y 2018, así que la comparación es orientativa.
+El mapa que usa la red es grueso: cada punto cubre unos 600 km. A esa misma resolución hay resultados publicados en el benchmark WeatherBench, sobre 2017 y 2018, así que la comparación es orientativa. Para que la cuenta sea la misma, acá los números de este proyecto van con la regla de ese trabajo (la raíz pronóstico por pronóstico), por eso no son idénticos a los de la tabla de arriba.
 
 | Modelo (error en las ondas de la atmósfera, m²/s²) | 3 días | 5 días |
 |---|---|---|
@@ -134,12 +156,29 @@ El mapa que usa la red es grueso: cada punto cubre unos 600 km. A esa misma reso
 | **Este proyecto, un solo pronóstico** | **299** | **562** |
 | Red neuronal publicada (ResNet de Rasp y Thuerey, 2021) | 284 | 499 |
 | Modelo físico de resolución media (IFS T63) | 268 | 463 |
-| **Este proyecto, promedio de 50 futuros** | **251** | **433** |
+| **Este proyecto, promedio de 50 futuros** | **255** | **443** |
 | El modelo físico europeo en su versión operativa (IFS), la referencia mundial | 154 | 334 |
 
 <sub>Los valores publicados son de [Rasp y Thuerey (2021)](https://arxiv.org/abs/2008.08626). El promedio de 50 futuros no se compara uno a uno con un pronóstico único, porque promediar suaviza el mapa.</sub>
 
 **Por qué importa:** unas pocas horas de entrenamiento alcanzan para quedar en el rango de los modelos de referencia a baja resolución. Está lejos de los modelos de punta, que usan mapas unas 20 veces más finos.
+
+### 7. Un caso: el calor de junio de 2020 en Buenos Aires
+
+El día más fuera de lo común de 2020 en el punto del mapa de Buenos Aires fue el 17 de junio a las 9 de la mañana: 17,2 °C en pleno invierno, unos 8 grados más de lo normal para esa fecha y hora. El umbral de "calor fuera de lo común" ahí era 13,9 °C. ¿Con cuánta anticipación lo vio venir el modelo?
+
+| Días antes | Chance de pasar el umbral | Temperatura que pronosticaba (promedio) | Rango probable (8 de cada 10 futuros) |
+|---|---|---|---|
+| 7 | 24% | 12,3 °C | 9,8 a 14,6 °C |
+| 6 | 22% | 12,9 °C | 10,9 a 15,2 °C |
+| 5 | **82%** | 14,7 °C | 13,1 a 15,8 °C |
+| 4 | 94% | 15,0 °C | 14,4 a 15,7 °C |
+| 3 | 100% | 15,6 °C | 14,8 a 16,1 °C |
+| 1 | 100% | 15,7 °C | 15,2 a 16,4 °C |
+
+<p align="center"><img src="docs/img/caso_ola_de_calor.png" alt="Chance de calor fuera de lo común y temperatura pronosticada para Buenos Aires el 17 de junio de 2020, según cuántos días antes arrancó el pronóstico" width="760"></p>
+
+**Qué se ve:** a una semana ya daba más del doble de lo normal (24% contra 10%), y 5 días antes la alarma era clara (82%). Lo que no acertó es cuánto: aun un día antes, casi todos los futuros quedaron por debajo de los 17,2 °C reales. Avisó que venía calor raro, pero se quedó corto en la magnitud, algo típico de un mapa tan grueso. Es un solo caso, elegido por ser el más extremo del año: sirve para contarlo, no para medir.
 
 <details>
 <summary><b>Más figuras: Buenos Aires y la animación de la temperatura</b></summary>
@@ -190,8 +229,8 @@ El mapa que usa la red es grueso: cada punto cubre unos 600 km. A esa misma reso
 - El mapa es grueso: sirve para ver frentes y olas de calor grandes, no la lluvia de un barrio.
 - No pronostica lluvia.
 - Se mide contra ERA5, que es una reconstrucción y no la lectura directa de un termómetro.
-- Hay una sola red entrenada. Falta entrenar varias para saber cuánto cambian los números de una a otra.
-- La red mira el planeta como un mapa plano, con el polo norte pegado al polo sur. Ya está escrita una versión que lo trata como una esfera, pero todavía no se entrenó: no tiene números.
+- Los números de esta página son de una sola red. La entrenamos dos veces más y los errores cambian como mucho 1,9%. Usar las tres juntas baja el error a 5 días entre 3% y 5% según la variable ([detalle](TECNICO.md#tres-entrenamientos-de-la-misma-red)).
+- La red mira el planeta como un mapa plano, con el polo norte pegado al polo sur. Se entrenó una versión que lo trata como una esfera, con la misma receta, y salió peor en todos lados, también en los polos (un 21% más de error a 5 días en las ondas de la atmósfera). Falta saber si es la idea o la receta: no se le ajustó nada. Los números están en [TECNICO.md](TECNICO.md#afno-contra-sfno).
 
 ## Para quien programa
 
