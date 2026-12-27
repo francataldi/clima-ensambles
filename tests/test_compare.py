@@ -175,3 +175,15 @@ def test_compare_script_end_to_end(store, setup, tmp_path):
     assert "resultados en" in proc.stdout
     for name in ("comparacion.json", "comparacion_ensambles.csv", "estrategias.png", "rangos_z500.png", "rangos_t2m.png"):
         assert (out / name).exists(), name
+
+
+def test_ci_scale_only_changes_the_reference_strategy(store):
+    base = EnsembleConfig(members=4, batch=4, ic_scale=0.2)
+    runs = [
+        compare_strategies([make_model(store)], store, "2018-03-01", "2018-03-20", ("ci", "ruido", "ci+ruido"), base, steps=2, every=8, max_inits=1, verbose=False, ci_scale=scale)["strategies"]
+        for scale in (None, 0.8)
+    ]
+    assert [r["ensemble"]["ic_scale"] for r in runs[0].values()] == [0.2, 0.0, 0.2]
+    assert [r["ensemble"]["ic_scale"] for r in runs[1].values()] == [0.8, 0.0, 0.2]
+    assert runs[0]["ci"]["crps"] != runs[1]["ci"]["crps"]
+    assert runs[0]["ci+ruido"]["crps"] == runs[1]["ci+ruido"]["crps"]

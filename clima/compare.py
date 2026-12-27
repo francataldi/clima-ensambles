@@ -30,6 +30,7 @@ def compare_strategies(
     device: torch.device = torch.device("cpu"),
     seed: int = 0,
     verbose: bool = True,
+    ci_scale: float | None = None,
 ) -> dict:
     results = {}
     skipped = {}
@@ -41,6 +42,8 @@ def compare_strategies(
                 print(f"se omite {name}: {reason}", flush=True)
             continue
         cfg = strategy_config(name, base)
+        if name == REFERENCE and ci_scale is not None:
+            cfg = replace(cfg, ic_scale=ci_scale)
         if verbose:
             print(f"estrategia {name} ({STRATEGY_LABELS[name]}): ic_scale={cfg.ic_scale} ruido={cfg.model_noise} dropout={cfg.mc_dropout}", flush=True)
         results[name] = evaluate(models, store, start, end, steps, every, cfg, max_inits, device, seed, verbose, event_metrics=False, latitudes=False)
