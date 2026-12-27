@@ -8,7 +8,7 @@
 ![python](https://img.shields.io/badge/python-3.11%20%7C%203.12-3776ab)
 ![pytorch](https://img.shields.io/badge/PyTorch-2.x-ee4c2c)
 ![data](https://img.shields.io/badge/data-ERA5%20%C2%B7%20WeatherBench%202-2a78d6)
-![error](https://img.shields.io/badge/at%205%20days-21%25%20lower%20error%20with%2050%20futures-1baf7a)
+![error](https://img.shields.io/badge/at%2010%20days-21%25%20lower%20error%20with%2050%20futures-1baf7a)
 
 ### [▶ Try it in your browser](https://francataldi.github.io/clima-ensambles/)
 
@@ -26,13 +26,13 @@
 
 - 🧠 A neural network looked at **28 years of real weather** over the whole planet and learned how the atmosphere changes every 6 hours. Chaining those steps, it forecasts several days ahead.
 - 🥊 **It beats the two easy bets by a wide margin.** At 1 day, for the height of the atmospheric waves, its error is **7 times smaller** than saying "tomorrow will be like today" (83 vs 579).
-- 🎲 Instead of a single forecast, it computes **50 possible futures**. At 5 days, the average of the 50 has **21% less error** than a single forecast (between 20% and 22%), and 31% less at 10 days.
-- ⏳ **It is useful for about 8 days.** The average of the 50 stays useful for the atmospheric waves up to **8.3 days** (between 8.0 and 8.6); a single forecast, up to 6.5.
+- 🎲 Instead of a single forecast, it computes **50 possible futures**. At 10 days, the average of the 50 has **21% less error** than this project's best single forecast (between 20% and 22%), and 7% less at 5 days.
+- ⏳ **It is useful for about 8 days.** The average of the 50 stays useful for the atmospheric waves up to **8.3 days** (between 8.0 and 8.6); a single forecast, up to 7.3.
 - 📏 **It knows how unsure it is, though not always exactly.** In the first hours it is too unsure, and between 3 and 5 days slightly too sure: the futures spread 0.75 to 0.8 times the actual error (the ideal is 1).
 - 🔥 **It warns about unusual heat.** Given one place with extreme heat and one without, the model had given higher odds to the right one **94 times out of 100** at 1 day, 85 at 5 days and 74 at 10 days.
 - 💻 Training took **about 6 hours**, no supercomputer needed.
 
-> **What is measured.** All numbers come from 2020, a year the network never saw: 178 ten-day forecasts, with 50 futures each. The margin of each number goes in brackets (95% interval, computed by resampling stretches of about 10 consecutive days). The only thing chosen by looking at data, how much to perturb the start, was chosen on 2019.
+> **What is measured.** All numbers come from 2020, a year the network never saw: 178 ten-day forecasts, with 50 futures each. The margin of each number goes in brackets (95% interval, computed by resampling stretches of about 10 consecutive days). The only thing chosen by looking at data, how much to perturb the start, was chosen on 2019. The measurement of the 50 futures was then repeated on 2021, another year the network never saw, with almost the same results.
 
 ## If you have never heard of machine learning
 
@@ -57,6 +57,8 @@ To forecast several days, the network uses its own answer as the starting point 
 The measurements are 178 ten-day forecasts spread over 2020, one every two days, with 50 futures each. The table shows the typical error of each forecast: lower is better. The margin goes in brackets: the range where the number would reasonably fall if measured on another similar year.
 
 > **Why some numbers changed slightly from the previous version.** Two reasons, and neither is that the model got worse. First, the typical error is now computed as in WeatherBench 2: the squared errors of the whole year are averaged and the square root is taken only at the end. Before, the root was taken forecast by forecast, which gives slightly lower values (443 instead of 446 at 5 days, with the same forecasts). Second, how much the start of the 50 futures is perturbed is now chosen on 2019 and went down from 0.5 to 0.3, which changes the average of the 50 a little.
+>
+> **And two comparisons flattered us.** The "single forecast" was the final network with its randomness switched off, but the last tuning step, which teaches it to be unsure, makes its single forecasts worse. It is now compared with the network from before that step, which is stronger: the advantage of the 50 futures at 5 days went down from 21% to 7%. And in [section 4](#4-uncertainty-can-be-learned-too) the reference did not have its own perturbation size: once given one, the advantage went down from 17% to 5%.
 
 ### 1. It beats the two easy bets
 
@@ -64,24 +66,26 @@ The baselines are **persistence** (tomorrow will be like today) and **climatolog
 
 | What is forecast | Lead time | Average of the 50 futures | Single forecast | Persistence | Climatology |
 |---|---|---|---|---|---|
-| Height of the atmospheric waves (m²/s²) | 1 day | **83** (between 82 and 84) | 90 (between 89 and 91) | 579 | 803 |
-| | 3 days | **256** (between 251 and 262) | 301 (between 294 and 308) | 929 | 802 |
-| | 5 days | **446** (between 434 and 456) | 566 (between 551 and 580) | 1026 | 803 |
-| | 10 days | **701** (between 684 and 719) | 1009 (between 985 and 1035) | 1104 | 802 |
-| Temperature at 2 m (°C) | 1 day | **0.73** (between 0.71 and 0.74) | 0.74 (between 0.73 and 0.75) | 1.71 | 2.38 |
-| | 5 days | **1.59** (between 1.55 and 1.63) | 1.88 (between 1.84 and 1.92) | 2.89 | 2.38 |
-| | 10 days | **2.16** (between 2.09 and 2.22) | 2.91 (between 2.83 and 3.00) | 3.17 | 2.39 |
-| Wind at 10 m (m/s) | 1 day | **0.81** (between 0.81 and 0.82) | 0.85 (between 0.85 and 0.86) | 3.31 | 3.41 |
-| | 5 days | **2.45** (between 2.41 and 2.49) | 3.12 (between 3.07 and 3.17) | 4.60 | 3.42 |
-| | 10 days | **3.21** (between 3.17 and 3.26) | 4.56 (between 4.50 and 4.63) | 4.79 | 3.42 |
+| Height of the atmospheric waves (m²/s²) | 1 day | **83** (between 82 and 84) | 85 (between 84 and 86) | 579 | 803 |
+| | 3 days | **256** (between 251 and 262) | 258 (between 253 and 264) | 929 | 802 |
+| | 5 days | **446** (between 434 and 456) | 480 (between 468 and 493) | 1026 | 803 |
+| | 10 days | **701** (between 684 and 719) | 886 (between 861 and 912) | 1104 | 802 |
+| Temperature at 2 m (°C) | 1 day | **0.73** (between 0.71 and 0.74) | 0.73 (between 0.72 and 0.74) | 1.71 | 2.38 |
+| | 5 days | **1.59** (between 1.55 and 1.63) | 1.69 (between 1.66 and 1.73) | 2.89 | 2.38 |
+| | 10 days | **2.16** (between 2.09 and 2.22) | 2.72 (between 2.64 and 2.81) | 3.17 | 2.39 |
+| Wind at 10 m (m/s) | 1 day | **0.81** (between 0.81 and 0.82) | 0.82 (between 0.81 and 0.83) | 3.31 | 3.41 |
+| | 5 days | **2.45** (between 2.41 and 2.49) | 2.72 (between 2.67 and 2.76) | 4.60 | 3.42 |
+| | 10 days | **3.21** (between 3.17 and 3.26) | 4.12 (between 4.05 and 4.18) | 4.79 | 3.42 |
 
 <p align="center"><img src="docs/img/skill.png" alt="Error by lead time of the single forecast and of the ensemble mean, against persistence and climatology, for four variables" width="900"></p>
 
-**Why it matters:** at 5 days the forecast still has much less error than climatology, so it still carries information. At 10 days a single forecast already has more error than climatology for all three variables (1009 vs 802 for the atmospheric waves); the average of the 50 still beats it in all three (701 vs 802).
+<sub>In the figures of this section and the next one, the single forecast is the final network's, which is weaker than the one in the table.</sub>
+
+**Why it matters:** at 5 days the forecast still has much less error than climatology, so it still carries information. At 10 days a single forecast already has more error than climatology for all three variables (886 vs 802 for the atmospheric waves); the average of the 50 still beats it in all three (701 vs 802).
 
 ### 2. Fifty futures are worth more than one
 
-The average of the 50 futures washes out the details that cannot be predicted and keeps what they all share. At 1 day there is hardly any difference, because the futures are still alike. At 5 days, the average has **21% less error** for the atmospheric waves (between 20% and 22%) and **16% less** for temperature (between 15% and 16%). At 10 days, 31% and 26% less.
+The average of the 50 futures washes out the details that cannot be predicted and keeps what they all share. Up to 3 days there is hardly any difference, because the futures are still alike. At 5 days, the average has **7% less error** for the atmospheric waves (between 6% and 8%) and **6% less** for temperature (between 6% and 7%). At 10 days, **21% less** for both.
 
 <p align="center"><img src="docs/img/scorecard.png" alt="Colour table with the improvement over persistence and climatology, and of the ensemble mean over the single forecast, by variable and lead time" width="560"></p>
 
@@ -89,14 +93,14 @@ How long is it useful? A standard way to say it is to count the days during whic
 
 | What is forecast | Single forecast | Average of the 50 |
 |---|---|---|
-| Atmospheric waves | 6.5 days (between 6.4 and 6.7) | **8.3 days** (between 8.0 and 8.6) |
-| Temperature at 1.5 km | 5.9 days (between 5.8 and 6.0) | **7.4 days** (between 7.2 and 7.6) |
-| Temperature at 2 m | 5.8 days (between 5.7 and 6.0) | **7.3 days** (between 6.9 and 7.5) |
-| Wind at 10 m | 5.1 days (between 5.0 and 5.2) | **6.3 days** (between 6.1 and 6.4) |
+| Atmospheric waves | 7.3 days (between 7.1 and 7.4) | **8.3 days** (between 8.0 and 8.6) |
+| Temperature at 1.5 km | 6.5 days (between 6.4 and 6.7) | **7.4 days** (between 7.2 and 7.6) |
+| Temperature at 2 m | 6.4 days (between 6.3 and 6.6) | **7.3 days** (between 6.9 and 7.5) |
+| Wind at 10 m | 5.6 days (between 5.5 and 5.7) | **6.3 days** (between 6.1 and 6.4) |
 
 <p align="center"><img src="docs/img/horizonte.png" alt="Anomaly correlation by lead time for persistence, single forecast and ensemble mean, with the day each one drops below 0.6" width="900"></p>
 
-**Why it matters:** the advantage grows exactly where it is needed most, when the forecast becomes uncertain. Averaging the 50 adds almost two days of useful forecast.
+**Why it matters:** the advantage grows exactly where it is needed most, when the forecast becomes uncertain. Averaging the 50 adds about one day of useful forecast.
 
 ### 3. It knows how unsure it is, though not always exactly
 
@@ -116,18 +120,18 @@ How much to perturb the start was chosen on 2019, trying four sizes and keeping 
 
 ### 4. Uncertainty can be learned too
 
-There are four ways of making different futures. They were compared on the same dates of 2020, using a score that rewards being right and also knowing how unsure to be (CRPS, lower is better). The ratio is the one from the previous section: the ideal is 1.
+There are four ways of making different futures. They were compared on the same dates of 2020, using a score that rewards being right and also knowing how unsure to be (CRPS, lower is better). The ratio is the one from the previous section: the ideal is 1. Each way that perturbs the start uses the size that did best for it on 2019: 0.5 on its own and 0.3 when the noise is added.
 
 | How the futures are made | Result at 5 days |
 |---|---|
-| Starting from slightly different points | the reference; ratio 0.59 |
-| Only the learned noise | **13% better** (between 12% and 14%); ratio 0.68 |
-| Randomly switching off parts of the network | **10% better** (between 9% and 11%); ratio 0.69 |
-| Different starting points **plus** the learned noise | **17% better** (between 16% and 18%); ratio 0.81 |
+| Starting from slightly different points | the reference; ratio 0.88 |
+| Only the learned noise | a tie (between 0.4% worse and 1% better); ratio 0.68 |
+| Randomly switching off parts of the network | 3% worse (between 2% and 4%); ratio 0.69 |
+| Different starting points **plus** the learned noise | **5% better** (between 4% and 6%); ratio 0.81 |
 
 <p align="center"><img src="docs/img/estrategias.png" alt="Comparison of four ensemble strategies by lead time: CRPS, improvement over initial conditions alone, and spread to error ratio" width="900"></p>
 
-**Why it matters:** combining both sources of uncertainty, the starting point and the model itself, is better than either one alone. With the smaller start used now, different starting points alone are no longer enough: they are the worst of the four.
+**Why it matters:** combining both sources of uncertainty, the starting point and the model itself, is better than either one alone. The advantage is small, but it holds for all four variables (4% to 5% at 5 days).
 
 ### 5. It warns about unusual heat
 
@@ -144,7 +148,7 @@ There are four ways of making different futures. They were compared on the same 
 
 **Why it matters:** an average is no use to decide whether to prepare for a heat wave. A probability is.
 
-**A side finding.** The threshold was computed from 1990 to 2017. In 2020, that heat which should happen 10 times in 100 happened **18 times in 100** over the whole planet and 15 in 100 over South America. It fits a warming climate, although a single year is not enough to claim it: what was rare thirty years ago is not so rare anymore.
+**A side finding.** The threshold was computed from 1990 to 2017. In 2020, that heat which should happen 10 times in 100 happened **18 times in 100** over the whole planet and 15 in 100 over South America. It was not just that year: counting every hour, over the whole planet it happened 13 times in 100 in 2018, 18 in 2019, 18 in 2020 and 15 in 2021. It fits a warming climate, although four years are still too few to claim it.
 
 ### 6. It lands close to published results at this resolution
 
@@ -153,8 +157,8 @@ The map the network uses is coarse: each point covers about 600 km. At that same
 | Model (error in the atmospheric waves, m²/s²) | 3 days | 5 days |
 |---|---|---|
 | Low-resolution physics model (IFS T42) | 489 | 743 |
-| **This project, single forecast** | **299** | **562** |
 | Published neural network (ResNet by Rasp and Thuerey, 2021) | 284 | 499 |
+| **This project, single forecast** | **257** | **477** |
 | Medium-resolution physics model (IFS T63) | 268 | 463 |
 | **This project, average of 50 futures** | **255** | **443** |
 | The operational European physics model (IFS), the world reference | 154 | 334 |

@@ -21,6 +21,7 @@ def main() -> None:
     parser.add_argument("--max-inits", type=int, default=None)
     parser.add_argument("--members", type=int, default=50)
     parser.add_argument("--ic-scale", type=float, default=0.5)
+    parser.add_argument("--ci-scale", type=float, default=None, help="escala propia de la estrategia ci (si falta usa --ic-scale)")
     parser.add_argument("--length-scale", type=float, default=6.0)
     parser.add_argument("--batch", type=int, default=25)
     parser.add_argument("--strategies", nargs="+", default=list(STRATEGIES), choices=list(STRATEGIES))
@@ -33,7 +34,7 @@ def main() -> None:
     store = Era5Store(args.data)
     models = load_members(args.checkpoints, device)
     base = EnsembleConfig(members=args.members, ic_scale=args.ic_scale, length_scale=args.length_scale, batch=args.batch)
-    comparison = compare_strategies(models, store, args.start, args.end, tuple(args.strategies), base, args.steps, args.every, args.max_inits, device, args.seed)
+    comparison = compare_strategies(models, store, args.start, args.end, tuple(args.strategies), base, args.steps, args.every, args.max_inits, device, args.seed, ci_scale=args.ci_scale)
     if not comparison["strategies"]:
         raise SystemExit("ninguna estrategia disponible para este modelo")
     out = save_comparison(comparison, args.out)
