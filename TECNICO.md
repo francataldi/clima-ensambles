@@ -6,7 +6,7 @@ Pronóstico global del tiempo a 6 horas con una red AFNO de la familia de FourCa
 
 ```mermaid
 flowchart LR
-    A[("ERA5 · WeatherBench 2<br/>1990-2022 · 64×32 · cada 6 h")] --> B["memmap local<br/>18 canales + estáticos + forzantes solares"]
+    A[("ERA5 · WeatherBench 2<br/>1990-2021 · 64×32 · cada 6 h")] --> B["memmap local<br/>18 canales + estáticos + forzantes solares"]
     B --> C["AFNO<br/>parches 2×2 · 8 bloques · mezcla espectral"]
     C --> D["paso residual<br/>estado + σΔ · f(estado)"]
     D -- "rollout 1 → 2 → 4 pasos" --> C
@@ -110,6 +110,7 @@ Todos los valores son de la evaluación sobre 2020: 178 inicializaciones, una ca
 |---|---|---|
 | RMSE de z500, media del ensamble | 1 d: 82,9 (81,7 a 84,0); 3 d: 256 (251 a 262); 5 d: 446 (434 a 456); 10 d: 701 (684 a 719) m²/s² | `runs/evaluacion/metrics.json` |
 | RMSE de z500, control | 1 d: 89,8 (88,6 a 91,2); 3 d: 301 (294 a 308); 5 d: 566 (551 a 580); 10 d: 1009 (985 a 1035) | ídem |
+| RMSE de z500, pronóstico único (red de la etapa 2, sin el ajuste con CRPS) | 1 d: 84,8 (83,6 a 86,1); 3 d: 258 (253 a 264); 5 d: 480 (468 a 493); 10 d: 886 (861 a 912) | `runs/evaluacion_control_etapa2/metrics.json`, `det_rmse` |
 | RMSE de z500, persistencia | 1 d: 579 (568 a 592); 3 d: 929 (906 a 957); 5 d: 1026 (1007 a 1047); 10 d: 1104 (1084 a 1124) | ídem |
 | RMSE de z500, climatología | 803 | ídem |
 | RMSE de t850, media y control | 5 d: 2,06 (2,02 a 2,10) y 2,54 (2,49 a 2,59) K; 10 d: 2,94 (2,88 a 3,00) y 4,08 (3,99 a 4,17) K | ídem |
@@ -120,23 +121,31 @@ Todos los valores son de la evaluación sobre 2020: 178 inicializaciones, una ca
 | RMSE de u10, persistencia y climatología | 1 d: 3,31; 5 d: 4,60; 10 d: 4,79; climatología 3,41 m/s | ídem |
 | ACC del control en z500 | 1 d: 0,99; 3 d: 0,93; 5 d: 0,77 (0,76 a 0,78); 10 d: 0,30 (0,28 a 0,33) | ídem |
 | Horizonte útil (ACC sobre 0,6), control y media | z500: 6,5 (6,4 a 6,7) y 8,3 (8,0 a 8,6) días; t850: 5,9 y 7,4; t2m: 5,8 y 7,3; u10: 5,1 y 6,3 | ídem, `horizon_days`; figura `horizonte.png` |
+| Mejora de RMSE de la media frente al pronóstico único de la etapa 2 | z500: 2,3% (1,9 a 2,6) a 1 d, 0,8% (0,1 a 1,5) a 3 d, 7,3% (6,5 a 8,0) a 5 d, 21% (20 a 22) a 10 d; t2m: 1,0%, 0,7%, 6,4% (5,8 a 6,9) y 21% (20 a 22); u10: 0,9%, 1,9%, 9,6% (9,1 a 10) y 22% (21 a 23) | bootstrap pareado sobre los dos `por_inicio.npz` |
 | Mejora de RMSE de la media frente al control | z500: 7,7% a 1 d, 21% (20 a 22) a 5 d, 31% (30 a 31) a 10 d; t2m: 2,0%, 16% (15 a 16) y 26% (25 a 27); u10: 4,6%, 21% (21 a 22) y 30% (29 a 30) | ídem, `mean_gain_pct` |
 | Dispersión sobre RMSE de la media, z500 | 6 h: 1,62 (1,61 a 1,64); 1 d: 0,88; 3 d: 0,75 (0,74 a 0,76); 5 d: 0,81 (0,80 a 0,82); 10 d: 0,97 (0,96 a 0,99) | ídem, `spread_skill` |
 | Dispersión sobre RMSE de la media, t2m | 6 h: 1,61 (1,60 a 1,63); 1 d: 1,02 (1,01 a 1,03); 3 d: 0,74; 5 d: 0,75 (0,74 a 0,76); 10 d: 0,92 (0,90 a 0,93) | ídem |
 | Área ROC de `t2m > p90`, global | 1 d: 0,94; 5 d: 0,85; 10 d: 0,74 | `runs/evaluacion/eventos.csv` |
 | Área ROC de `t2m > p90`, Sudamérica | 1 d: 0,92; 5 d: 0,81; 10 d: 0,71 | ídem |
-| Brier skill score de `t2m > p90`, global y Sudamérica | 1 d: 0,54 y 0,40; 5 d: 0,28 y 0,16; 10 d: 0,12 y 0,021 | ídem |
+| Brier skill score de `t2m > p90`, global y Sudamérica | 1 d: 0,54 y 0,40; 5 d: 0,28 y 0,16; 10 d: 0,12 y 0,021 | ídem, contra la climatología de 1990-2017 |
+| El mismo Brier skill score contra la frecuencia observada en 2020 | 1 d: 0,52 y 0,39; 5 d: 0,25 y 0,14; 10 d: 0,076 y −0,002 (en Sudamérica ya no hay habilidad) | ídem, `1 − brier / uncertainty` |
 | Frecuencia observada de `t2m > p90` en 2020, global y Sudamérica | 0,18 y 0,15 | ídem, columna `base_rate` a 1 día |
-| CRPS de z500 a 5 días por estrategia, frente a `ci` | `ruido`: 13% mejor (12 a 14); `mc_dropout`: 10% (9,5 a 11); `ci+ruido`: 17% (16 a 18) | `runs/comparacion/comparacion.json`, intervalo pareado, 30 miembros, una inicialización cada 3 días |
-| Dispersión sobre RMSE a 5 días por estrategia, z500 | `ci`: 0,59; `ruido`: 0,68; `mc_dropout`: 0,69; `ci+ruido`: 0,81 | ídem |
+| CRPS de z500 a 5 días por estrategia, frente a `ci` | `ruido`: 0,3% mejor (−0,4 a 1,0); `mc_dropout`: 3,0% peor (2,4 a 3,6); `ci+ruido`: 5,0% mejor (4,4 a 5,7) | `runs/comparacion_ci_calibrada/comparacion.json`, `ci` con escala 0,5 y `ci+ruido` con 0,3, intervalo pareado, 30 miembros, una inicialización cada 3 días |
+| Dispersión sobre RMSE a 5 días por estrategia, z500 | `ci`: 0,88; `ruido`: 0,68; `mc_dropout`: 0,69; `ci+ruido`: 0,81 | ídem |
 
 **Cómo se eligió `ic_scale`.** `calibrate_ensemble.py` corre 2019 (120 inicializaciones, 5 días, 30 miembros) con 0,1, 0,2, 0,3 y 0,5, y se queda con la que maximiza la mejora media de CRPS frente a 0,5, promediada sobre z500, t850, t2m y u10 y sobre todos los plazos de 6 h a 5 días. Ganó 0,3 con una mejora media de apenas 0,55%: gana mucho en las primeras horas (hasta 22% en t2m a 6 h) y pierde alrededor de 3% entre 3 y 5 días en z500, t850 y u10. Por variable, solo t2m prefiere 0,3 con claridad (+3,3%); z500 y u10 prefieren 0,5 (−0,7% y −0,8% con 0,3). Como el promedio pesa igual cada paso de 6 horas, el criterio favorece los plazos cortos. Un criterio que pese más los plazos largos probablemente elegiría 0,5, que en 2019 dejaba la dispersión sobre RMSE en 0,97 a 5 días. Cambiar el criterio es una decisión a tomar mirando solo 2019, nunca 2020.
+
+**La referencia `ci` se calibra aparte.** Hasta diciembre `ci` usaba la escala 0,3 elegida para `ci+ruido`, que a ella sola la deja muy subdispersa (0,59 a 5 días), y así `ci+ruido` parecía 17% mejor. Con el mismo criterio y el mismo 2019, probando 0,3, 0,5, 0,7, 1,0 y 1,4 sin ruido del modelo, `ci` elige 0,5 y la ventaja en 2020 baja a 5,0%. El criterio promedia todos los plazos: mirando solo los 5 días de 2019, `ci` preferiría 0,7 (4,9% mejor que 0,5 en z500) y `ci+ruido` preferiría 0,5 (3,2% mejor que 0,3), con lo que la ventaja en 2019 quedaría en 3,7%. Resultados en `runs/calibracion_ci/`.
+
+**Contra qué pronóstico único se compara.** El control es el miembro sin perturbar de la red final. La última etapa, que ajusta con CRPS, mejora el ensamble pero empeora ese pronóstico suelto: en 2020, la red de la etapa 2 (`stage2_rollout4.pt`) tiene 5,6% menos error que el control en z500 a 1 día, 15% menos a 5 días y 12% menos a 10. A 6 horas es al revés (4,0% más). Por eso los README usan la red de la etapa 2 como pronóstico único. En t850 a 1 día le gana incluso a la media del ensamble (0,7%). Las figuras `skill.png`, `scorecard.png` y `horizonte.png` siguen mostrando el control.
+
+**Otro año: 2021.** Con todo fijo, 178 inicializaciones de 2021 dan un RMSE de z500 de la media de 82,0, 249, 440 y 707 a 1, 3, 5 y 10 días (en 2020: 82,9, 256, 446 y 701), un horizonte útil de 8,1 días (8,3 en 2020) y una dispersión sobre RMSE a 5 días de 0,83 en z500 y 0,75 en t2m (0,81 y 0,75). El área ROC global de `t2m > p90` es 0,95, 0,86 y 0,75 a 1, 5 y 10 días. La frecuencia global de `t2m > p90`, con todas las horas de cada año, es 0,13 en 2018, 0,18 en 2019, 0,18 en 2020 y 0,15 en 2021. Resultados en `runs/evaluacion_2021/`.
 
 **Qué cambió respecto de los números de noviembre.** Aquellos promediaban el RMSE de cada inicialización (convención de WeatherBench 1), usaban un ACC centrado, una climatología sin interpolar, `ic_scale` 0,5 elegido a mano, 181 inicializaciones y 5 días, y no tenían intervalos. El cambio de convención por sí solo sube el RMSE de z500 de la media a 5 días de 443 a 446 con los mismos pronósticos. El resto de la diferencia con el 433 de noviembre (443 contra 433 con la misma convención) viene, casi seguro, de `ic_scale` 0,3: con menos perturbación inicial la media del ensamble suaviza un poco menos. No se separó del cambio de 181 a 178 inicializaciones. `resumen_resultados.py` deja en `runs/resumen/resumen.md` estas tablas y las del README armadas con sus intervalos.
 
 ### Contra WeatherBench 1, a la misma resolución
 
-Los valores publicados son de [Rasp y Thuerey (2021)](https://arxiv.org/abs/2008.08626), tabla 1: RMSE ponderado por latitud y promediado sobre pronósticos, a 5,625°, sobre 2017-2018. Los de este proyecto son sobre 2020, así que la comparación es orientativa. El control y la media van con la misma convención (`det_rmse_por_inicio` y `mean_rmse_por_inicio`); la persistencia y la climatología propias van con la raíz después de promediar, que para ellas cambia menos del 1%.
+Los valores publicados son de [Rasp y Thuerey (2021)](https://arxiv.org/abs/2008.08626), tabla 1: RMSE ponderado por latitud y promediado sobre pronósticos, a 5,625°, sobre 2017-2018. Los de este proyecto son sobre 2020, así que la comparación es orientativa. El pronóstico único es el de la etapa 2, y el control y la media son los de la red final. Los tres van con la misma convención (`det_rmse_por_inicio` y `mean_rmse_por_inicio`); la persistencia y la climatología propias van con la raíz después de promediar, que para ellas cambia menos del 1%.
 
 | Modelo | z500 a 3 días | z500 a 5 días | t2m a 5 días |
 |---|---|---|---|
@@ -147,6 +156,7 @@ Los valores publicados son de [Rasp y Thuerey (2021)](https://arxiv.org/abs/2008
 | IFS T42 | 489 | 743 | 3,69 |
 | **Control, este proyecto** | **299** | **562** | **1,87** |
 | ResNet continuo preentrenado con CMIP | 284 | 499 | 1,92 |
+| **Pronóstico único, este proyecto** | **257** | **477** | **1,69** |
 | IFS T63 | 268 | 463 | 2,44 |
 | **Media del ensamble, este proyecto** | **255** | **443** | **1,58** |
 | IFS operativo | 154 | 334 | 1,77 |
@@ -213,15 +223,19 @@ También achica la falta de dispersión: en z500 a 5 días la relación entre di
 ## Reproducirlo
 
 ```bash
-python scripts/download_era5.py --out data/era5_64x32 --start 1990 --end 2022
+python scripts/download_era5.py --out data/era5_64x32 --start 1990 --end 2021
 python scripts/compute_stats.py --data data/era5_64x32 --start 1990-01-01 --end 2017-12-31T18
 python scripts/train.py --config configs/principal.yaml
-python scripts/evaluate.py --checkpoints runs/afno/best.pt --start 2020-01-01 --end 2020-12-31T18 --steps 40 --members 50 --out runs/evaluacion
-python scripts/compare_ensembles.py --checkpoints runs/afno/best.pt --start 2020-01-01 --end 2020-12-31T18 --every 12 --members 30 --out runs/comparacion
+python scripts/evaluate.py --checkpoints runs/afno/best.pt --start 2020-01-01 --end 2020-12-31T18 --steps 40 --members 50 --ic-scale 0.3 --out runs/evaluacion
+python scripts/compare_ensembles.py --checkpoints runs/afno/best.pt --start 2020-01-01 --end 2020-12-31T18 --every 12 --members 30 --ic-scale 0.3 --out runs/comparacion
 python scripts/calibrate_ensemble.py --checkpoints runs/afno/best.pt --start 2019-01-01 --end 2019-12-31T18 --every 12 --members 30 --out runs/calibracion
-python scripts/forecast.py --checkpoints runs/afno/best.pt --init 2020-12-28T00 --steps 40 --members 50 --out runs/pronostico
-python scripts/viewer.py --checkpoints runs/afno/best.pt --init 2020-12-28T00 --members 20 --out docs/index.html --data-file visor.bin
-python scripts/caso_ola_de_calor.py --checkpoints runs/afno/best.pt --start 2020-01-01 --end 2020-12-31T18 --days 7 --members 50 --out runs/caso
+python scripts/calibrate_ensemble.py --checkpoints runs/afno/best.pt --start 2019-01-01 --end 2019-12-31T18 --every 12 --members 30 --no-model-noise --scales 0.3 0.5 0.7 1.0 1.4 --out runs/calibracion_ci
+python scripts/compare_ensembles.py --checkpoints runs/afno/best.pt --start 2020-01-01 --end 2020-12-31T18 --every 12 --members 30 --ic-scale 0.3 --ci-scale 0.5 --out runs/comparacion_ci_calibrada
+python scripts/evaluate.py --checkpoints runs/afno/stage2_rollout4.pt --start 2020-01-01 --end 2020-12-31T18 --steps 40 --members 2 --ic-scale 0.3 --no-events --out runs/evaluacion_control_etapa2
+python scripts/evaluate.py --checkpoints runs/afno/best.pt --start 2021-01-01 --end 2021-12-31T18 --steps 40 --members 50 --ic-scale 0.3 --out runs/evaluacion_2021
+python scripts/forecast.py --checkpoints runs/afno/best.pt --init 2020-12-28T00 --steps 40 --members 50 --ic-scale 0.3 --out runs/pronostico
+python scripts/viewer.py --checkpoints runs/afno/best.pt --init 2020-12-28T00 --members 20 --ic-scale 0.3 --out docs/index.html --data-file visor.bin
+python scripts/caso_ola_de_calor.py --checkpoints runs/afno/best.pt --start 2020-01-01 --end 2020-12-31T18 --days 7 --members 50 --ic-scale 0.3 --out runs/caso
 python scripts/resumen_resultados.py --runs runs --out runs/resumen/resumen.md
 ```
 
@@ -229,7 +243,7 @@ La SFNO se entrena y se compara con la AFNO así:
 
 ```bash
 python scripts/train.py --config configs/sfno.yaml
-python scripts/evaluate.py --checkpoints runs/sfno/best.pt --start 2020-01-01 --end 2020-12-31T18 --steps 40 --members 50 --out runs/evaluacion_sfno
+python scripts/evaluate.py --checkpoints runs/sfno/best.pt --start 2020-01-01 --end 2020-12-31T18 --steps 40 --members 50 --ic-scale 0.5 --out runs/evaluacion_sfno
 python scripts/comparar_modelos.py --metrics runs/evaluacion/metrics.json runs/evaluacion_sfno/metrics.json --labels AFNO SFNO --out runs/arquitecturas
 ```
 
@@ -266,11 +280,11 @@ python scripts/train.py --config configs/sintetico_cpu.yaml
 
 | Qué | Comando | Cuánto tarda |
 |---|---|---|
-| Bajar ERA5 1990-2022, unos 7 GB | `scripts/download_era5.py` | ~2,5 h |
+| Bajar ERA5 1990-2021, unos 7 GB | `scripts/download_era5.py` | ~2,5 h |
 | Estadísticas y climatología | `scripts/compute_stats.py` | minutos |
 | Entrenar las 4 etapas | `scripts/train.py --config configs/principal.yaml` | ~6 h |
-| Evaluar 2020 a 10 días con 50 miembros | `scripts/evaluate.py` | ~1 h |
-| Comparar las 4 estrategias de ensamble | `scripts/compare_ensembles.py` | ~30 min |
+| Evaluar 2020 a 10 días con 50 miembros | `scripts/evaluate.py` | ~17 min |
+| Comparar las 4 estrategias de ensamble | `scripts/compare_ensembles.py` | ~15 min |
 | Barrer la perturbación inicial sobre 2019 | `scripts/calibrate_ensemble.py` | ~30 min |
 | Scorecard desde un `metrics.json` | `scripts/scorecard.py` | segundos |
 | Pronóstico y pluma para un punto | `scripts/forecast.py` | segundos |
@@ -312,7 +326,7 @@ clima/
 scripts/                  un punto de entrada por paso
 configs/                  principal.yaml (AFNO), sfno.yaml (SFNO) y sintetico_cpu.yaml (prueba rápida)
 docs/                     visor publicado en GitHub Pages e imágenes del README
-tests/                    112 pruebas con pytest, también en CI sobre Ubuntu y Windows
+tests/                    113 pruebas con pytest, también en CI sobre Ubuntu y Windows
 *.bat                     entrenar_todo, medir_todo, entrenar_semillas, entrenar_sfno y mantener_despierta
 ```
 
@@ -320,7 +334,7 @@ tests/                    112 pruebas con pytest, también en CI sobre Ubuntu y 
 
 - **Resolución de 5,625°.** No es comparable con IFS, GraphCast o FourCastNet a 0,25°. El paso siguiente es 1,5° (240×121).
 - **Pocas semillas.** Con tres entrenamientos las métricas varían como mucho 1,9% (ver [Tres entrenamientos de la misma red](#tres-entrenamientos-de-la-misma-red)). La SFNO tiene una sola.
-- **Sobredispersión en el primer día.** La perturbación inicial es igual para todos los canales, en unidades de la tendencia de 6 horas, y no respeta balances entre variables. `calibrate_ensemble.py` mide cuánto conviene achicarla.
+- **Dispersión mal repartida entre plazos.** Con `ic_scale` 0,3 el ensamble queda sobredisperso a 6 horas (1,6) y subdisperso entre 3 y 5 días (0,74 a 0,81). La perturbación inicial es igual para todos los canales, en unidades de la tendencia de 6 horas, y no respeta balances entre variables, así que un solo tamaño no arregla las dos puntas.
 - **Climatología y umbrales por mes y hora**, con 28 años. WeatherBench 2 usa día del año y hora con suavizado, sobre 1990-2019.
 - **FFT plana sobre una grilla de latitud y longitud.** Los polos quedan tratados como un borde periódico más. La SFNO de `configs/sfno.yaml` lo evita, pero entrenada igual que la AFNO quedó peor en todos lados, también en los polos (ver [AFNO contra SFNO](#afno-contra-sfno)).
 - **Sin precipitación** y con evaluación contra ERA5, que es un reanálisis.
